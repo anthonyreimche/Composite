@@ -1,0 +1,13 @@
+{
+  "id": "composite",
+  "name": "Composite",
+  "version": "1.0.0",
+  "description": "Lay another photo from your catalogue over the one you're editing, for a double exposure, a texture or a watermark. Place it on the photo with handles (position, size, rotation), blend it with any of sixteen blend modes at the opacity you choose, and paint it in or out with a mask. The other photo is drawn with its own edit, in exports too.",
+  "author": "Anthony Reimche",
+  "main": "dist/index.js",
+  "license": "GPL-3.0-or-later",
+  "categories": ["look"],
+  "keywords": ["composite", "double exposure", "overlay", "texture", "watermark", "blend mode", "layer"],
+  "repository": "anthonyreimche/Composite",
+  "minAppVersion": "3.2.10"
+}

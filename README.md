@@ -1,0 +1,29 @@
+# Composite
+
+A Safelight extension that lays another photo from your catalogue over the one you're editing: a double exposure, a texture, a watermark. The other photo is drawn with its own edit, so you develop it as you would any photo, and it follows when you change that edit.
+
+## How to use it
+
+1. Open **Composite** in Develop and choose a photo in its list, which holds the photos the Library grid shows. Or right-click a photo in the Library grid and choose **Composite onto the open photo**.
+2. Click **Place** to put handles on the photo. Drag anywhere to move the other photo, drag a corner to size it about its centre, and drag the knob above its top edge to turn it. Click **Done**, or press Esc, when it sits where you want it. Each drag is one undo step.
+3. Choose a **Blend mode**: Screen or Lighten for a double exposure, Overlay or Soft Light for a texture, Normal for a watermark. There are sixteen, the same as Paint Layers'.
+4. Set the **Opacity**, and fine-tune the **Size** (percent of the largest that fits inside the photo as it is cropped) and **Rotation** (degrees, clockwise) with the sliders.
+5. **Remove** takes the other photo off.
+
+### In a mask
+
+Composite can be added to a mask from the Masking panel's Adjust menu. There it has its own **Blend mode** and **Opacity**, and shows the photo chosen in the Composite panel where it sits there, inside the mask only. To show the other photo only inside masks, set the Composite panel's Opacity to 0.
+
+## Things to know
+
+- At 100 % the other photo is as large as it can be inside the photo as you see it cropped, keeping its own shape. It is placed in that frame, so a later crop or straighten keeps it where it was in the frame, upright and sized to the new frame, never left outside it.
+- The blend works on the colour you see, after the tone and colour tools, as in a layered editor. Export matches what you see: Develop draws the other photo at the size it draws the photo you're editing, and an export draws it as large as Safelight holds one texture, about 5000 px on the long edge of a 3:2 frame (4095 px for a square one).
+- The other photo is drawn without its own Composite. A photo can't be laid over itself, nor over a photo that already shows it, laid over it directly or through other photos.
+- While the other photo is being drawn (a RAW can take several seconds) the panel says so. If it is removed from the catalogue, or its original can't be read, nothing is drawn, and the list's tooltip says why. Moving or renaming it doesn't matter.
+- When you change the other photo's edit, the photos it is laid over redraw it the next time they are drawn. A grid thumbnail drawn before keeps its look until the photo is next edited.
+- Paste Settings carries the other photo, its placement and blending to the photos you paste onto.
+- At Opacity 0 with no masks using it, Composite costs nothing: the renderer leaves it out.
+
+## Licence
+
+GPL-3.0-or-later. See `LICENSE`.
