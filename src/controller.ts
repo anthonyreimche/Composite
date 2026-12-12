@@ -74,6 +74,21 @@ const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${name
 
 export const TITLE = "Composite";
 
+const fill = (text: string, values: Readonly<Record<string, string>>) => text.replace(/\{(\w+)\}/g, (token, name: string) => values[name] ?? token);
+
+/** Why a photo can't be laid over the open one. Its message is the English;
+ *  `key`, `values` and the photos it reaches the open one `through` let a
+ *  notice say it in the app's language. */
+export class Refusal extends Error {
+  constructor(
+    readonly key: string,
+    readonly values: Readonly<Record<string, string>> = {},
+    readonly through: readonly string[] = [],
+  ) {
+    super(fill(key, through.length > 0 ? { ...values, photos: listed([...through]) } : values));
+  }
+}
+
 export type Status =
   | { kind: "none" }
   | { kind: "ready" | "missing" | "failed"; id: string; name: string };
@@ -214,12 +229,12 @@ export class CompositeController {
   }
 
   /** Why `id` can't be laid over the open photo, or null when it can. */
-  async refusal(id: string): Promise<string | null> {
+  async refusal(id: string): Promise<Refusal | null> {
     const open = this.host.openPhotoId();
-    if (!open) return "Open a photo in Develop first.";
-    if (id === open) return "A photo can't be laid over itself.";
+    if (!open) return new Refusal("Open a photo in Develop first.");
+    if (id === open) return new Refusal("A photo can't be laid over itself.");
     const photo = this.host.photo(id);
-    if (!photo) return "That photo isn't in the catalogue any more.";
+    if (!photo) return new Refusal("That photo isn't in the catalogue any more.");
     const through: string[] = [];
     const seen = new Set([id]);
     let at = id;
@@ -227,8 +242,10 @@ export class CompositeController {
       const look = await this.host.look(at).catch(() => null);
       const next = look ? readSource(look.paramBag) : null;
       if (next === open) {
-        const via = through.length > 0 ? `, through ${listed(through)}` : "";
-        return `${this.host.nameOf(photo)} already has this photo laid over it${via}: take that off first, or a photo would be drawn inside itself.`;
+        const name = this.host.nameOf(photo);
+        return through.length > 0
+          ? new Refusal("{name} already has this photo laid over it, through {photos}: take that off first, or a photo would be drawn inside itself.", { name }, through)
+          : new Refusal("{name} already has this photo laid over it: take that off first, or a photo would be drawn inside itself.", { name });
       }
       const nextPhoto = next === null ? undefined : this.host.photo(next);
       if (next === null || !nextPhoto || seen.has(next)) return null;
@@ -243,7 +260,7 @@ export class CompositeController {
    *  reason when it can't be. */
   async choose(id: string): Promise<void> {
     const reason = await this.refusal(id);
-    if (reason) throw new Error(reason);
+    if (reason) throw reason;
     const photo = this.host.photo(id);
     if (!photo) return;
     this.host.setBag(sourcePatch(this.host.openBag(), id, this.host.nameOf(photo)));

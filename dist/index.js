@@ -139,14 +139,14 @@ function j(e, t) {
 		h: n
 	};
 }
-function ne(e, t, n) {
+function M(e, t, n) {
 	let r = e.angle * C, i = Math.cos(r) * n.x - Math.sin(r) * n.y, a = Math.sin(r) * n.x + Math.cos(r) * n.y;
 	return {
 		x: e.x + i / t,
 		y: e.y + a
 	};
 }
-function re(e, t, n) {
+function ne(e, t, n) {
 	let { w: r, h: i } = j(e, n);
 	return [
 		{
@@ -165,34 +165,34 @@ function re(e, t, n) {
 			x: -r / 2,
 			y: i / 2
 		}
-	].map((n) => ne(e, t, n));
+	].map((n) => M(e, t, n));
 }
-function ie(e, t, n, r) {
+function re(e, t, n, r) {
 	let { h: i } = j(e, n);
-	return ne(e, t, {
+	return M(e, t, {
 		x: 0,
 		y: -i / 2 - r
 	});
 }
-var M = (e, t, n) => ({
+var N = (e, t, n) => ({
 	x: (t.x - e.x) * n,
 	y: t.y - e.y
 });
-function ae(e, t, n, r, i) {
-	let a = M(t, n, i), o = M(t, r, i), s = Math.hypot(a.x, a.y);
+function ie(e, t, n, r, i) {
+	let a = N(t, n, i), o = N(t, r, i), s = Math.hypot(a.x, a.y);
 	if (s <= 0) return e.scale;
 	let c = e.scale * Math.hypot(o.x, o.y) / s;
 	return w(Math.min(d.scale.max, Math.max(d.scale.min, c)));
 }
-function oe(e, t, n, r, i) {
-	let a = M(t, n, i), o = M(t, r, i), s = (Math.atan2(o.y, o.x) - Math.atan2(a.y, a.x)) / C;
+function ae(e, t, n, r, i) {
+	let a = N(t, n, i), o = N(t, r, i), s = (Math.atan2(o.y, o.x) - Math.atan2(a.y, a.x)) / C;
 	return w(T(e.angle + s));
 }
-var N = 1024;
-function se(e, t) {
+var P = 1024;
+function oe(e, t) {
 	let n = (e) => {
-		let t = Math.floor(e * N) / N;
-		return [t, (e - t) * N];
+		let t = Math.floor(e * P) / P;
+		return [t, (e - t) * P];
 	};
 	return new Float32Array([
 		...n(e.x),
@@ -200,25 +200,25 @@ function se(e, t) {
 		e.scale,
 		e.angle / 360,
 		t,
-		ce,
+		se,
 		e.frameAspect,
 		0,
 		0,
 		0
 	]);
 }
-var ce = .5, le = [
+var se = .5, ce = [
 	255,
 	0,
 	0,
 	128
 ];
-function P(e, t) {
+function le(e, t) {
 	return 4 * e * (t + 1);
 }
 function ue(e) {
 	let { width: t, height: n } = e, r = new Uint8Array(4 * t * (n + 1));
-	for (let e = 0; e < t; e++) r.set(le, 4 * e);
+	for (let e = 0; e < t; e++) r.set(ce, 4 * e);
 	r.set(e.data.subarray(0, 4 * t * n), 4 * t);
 	for (let e = 0; e < t * n; e++) r[4 * (t + e) + 3] = 255;
 	return {
@@ -229,9 +229,9 @@ function ue(e) {
 		version: 1
 	};
 }
-function F(e, t, n) {
+function de(e, t, n) {
 	return {
-		data: se(e, t),
+		data: oe(e, t),
 		width: 3,
 		height: 1,
 		format: "rgba16f",
@@ -240,13 +240,23 @@ function F(e, t, n) {
 }
 //#endregion
 //#region src/controller.ts
-var de = 6144, fe = 67108864;
-function pe(e) {
-	let t = Math.max(e, 1 / e), n = Math.min(de, Math.floor(Math.sqrt(fe / 4 * t)));
-	for (; n > 1 && P(n, Math.ceil(n / t)) > 67108864;) n--;
+var fe = 6144, pe = 67108864;
+function me(e) {
+	let t = Math.max(e, 1 / e), n = Math.min(fe, Math.floor(Math.sqrt(pe / 4 * t)));
+	for (; n > 1 && le(n, Math.ceil(n / t)) > 67108864;) n--;
 	return n;
 }
-var me = { export: !1 }, he = 1.5, ge = 32, _e = (e) => e.length < 2 ? e.join("") : `${e.slice(0, -1).join(", ")} and ${e.at(-1)}`, I = "Composite", ve = class {
+var he = { export: !1 }, ge = 1.5, _e = 32, ve = (e) => e.length < 2 ? e.join("") : `${e.slice(0, -1).join(", ")} and ${e.at(-1)}`, F = "Composite", ye = (e, t) => e.replace(/\{(\w+)\}/g, (e, n) => t[n] ?? e), I = class extends Error {
+	key;
+	values;
+	through;
+	constructor(e, t = {}, n = []) {
+		super(ye(e, n.length > 0 ? {
+			...t,
+			photos: ve([...n])
+		} : t)), this.key = e, this.values = t, this.through = n;
+	}
+}, be = class {
 	host;
 	failures = /* @__PURE__ */ new Set();
 	rendering = /* @__PURE__ */ new Map();
@@ -277,17 +287,17 @@ var me = { export: !1 }, he = 1.5, ge = 32, _e = (e) => e.length < 2 ? e.join(""
 		let n = (this.rendering.get(e) ?? 0) + t;
 		n > 0 ? this.rendering.set(e, n) : this.rendering.delete(e), this.changed();
 	}
-	provideOverlay = async (e, t, n = {}, r = me) => {
+	provideOverlay = async (e, t, n = {}, r = he) => {
 		if (!this.host.photo(e) || t.aborted) return null;
 		let i = !r.export;
 		i && this.setRendering(e, 1);
 		try {
 			let n = await this.host.look(e).catch(() => null);
 			if (!n || t.aborted) return null;
-			let i = pe(this.frameFor(e, n.params).aspect), a = r.export ? i : Math.min(i, this.host.viewEdge()), o = await this.host.renderFrame(e, n.params, {
+			let i = me(this.frameFor(e, n.params).aspect), a = r.export ? i : Math.min(i, this.host.viewEdge()), o = await this.host.renderFrame(e, n.params, {
 				...n.paramBag,
 				...S()
-			}, a), s = o && P(o.width, o.height) <= 67108864 ? o : null;
+			}, a), s = o && le(o.width, o.height) <= 67108864 ? o : null;
 			if (this.setFailed(e, s === null), !s) return null;
 			let c = s.width / s.height;
 			return this.drawnAspects.get(e) !== c && (this.drawnAspects.set(e, c), this.changed()), ue(s);
@@ -307,7 +317,7 @@ var me = { export: !1 }, he = 1.5, ge = 32, _e = (e) => e.length < 2 ? e.join(""
 			if (e && e > 0) return e;
 		}
 		let t = this.host.photo(e);
-		return t && t.width > 0 && t.height > 0 ? t.width / t.height : he;
+		return t && t.width > 0 && t.height > 0 ? t.width / t.height : ge;
 	}
 	frameFor(e, t) {
 		let n = this.aspectOf(e);
@@ -322,7 +332,7 @@ var me = { export: !1 }, he = 1.5, ge = 32, _e = (e) => e.length < 2 ? e.join(""
 		let r = e === this.host.openPhotoId() ? this.host.openParams() : (await this.host.look(e).catch(() => null))?.params;
 		if (!r || t.aborted) return null;
 		let i = this.frameFor(e, r);
-		return F(k(v(n), i), i.photoAspect, 1);
+		return de(k(v(n), i), i.photoAspect, 1);
 	};
 	syncOpen() {
 		let e = this.host.openPhotoId();
@@ -338,23 +348,23 @@ var me = { export: !1 }, he = 1.5, ge = 32, _e = (e) => e.length < 2 ? e.join(""
 		(this.shown?.photoId !== e || this.shown.sig !== i) && (this.shown = {
 			photoId: e,
 			sig: i
-		}, this.host.setPlaceTexture(e, F(r, t.photoAspect, ++this.version)));
+		}, this.host.setPlaceTexture(e, de(r, t.photoAspect, ++this.version)));
 	}
 	clearShown() {
 		this.shown &&= (this.host.setPlaceTexture(this.shown.photoId, null), null);
 	}
 	async refusal(e) {
 		let t = this.host.openPhotoId();
-		if (!t) return "Open a photo in Develop first.";
-		if (e === t) return "A photo can't be laid over itself.";
+		if (!t) return new I("Open a photo in Develop first.");
+		if (e === t) return new I("A photo can't be laid over itself.");
 		let n = this.host.photo(e);
-		if (!n) return "That photo isn't in the catalogue any more.";
+		if (!n) return new I("That photo isn't in the catalogue any more.");
 		let r = [], i = /* @__PURE__ */ new Set([e]), a = e;
-		for (let e = 0; e < ge; e++) {
+		for (let e = 0; e < _e; e++) {
 			let e = await this.host.look(a).catch(() => null), o = e ? g(e.paramBag) : null;
 			if (o === t) {
-				let e = r.length > 0 ? `, through ${_e(r)}` : "";
-				return `${this.host.nameOf(n)} already has this photo laid over it${e}: take that off first, or a photo would be drawn inside itself.`;
+				let e = this.host.nameOf(n);
+				return r.length > 0 ? new I("{name} already has this photo laid over it, through {photos}: take that off first, or a photo would be drawn inside itself.", { name: e }, r) : new I("{name} already has this photo laid over it: take that off first, or a photo would be drawn inside itself.", { name: e });
 			}
 			let s = o === null ? void 0 : this.host.photo(o);
 			if (o === null || !s || i.has(o)) return null;
@@ -364,12 +374,12 @@ var me = { export: !1 }, he = 1.5, ge = 32, _e = (e) => e.length < 2 ? e.join(""
 	}
 	async choose(e) {
 		let t = await this.refusal(e);
-		if (t) throw Error(t);
+		if (t) throw t;
 		let n = this.host.photo(e);
-		n && (this.host.setBag(x(this.host.openBag(), e, this.host.nameOf(n))), await this.host.commit(`${I}: choose photo`, this.host.nameOf(n)));
+		n && (this.host.setBag(x(this.host.openBag(), e, this.host.nameOf(n))), await this.host.commit(`${F}: choose photo`, this.host.nameOf(n)));
 	}
 	async remove() {
-		this.host.setBag(S()), await this.host.commit(`${I}: remove`, "Overlay removed");
+		this.host.setBag(S()), await this.host.commit(`${F}: remove`, "Overlay removed");
 	}
 	noteRemoved(e) {
 		for (let t of e) this.goneNames.set(t.id, this.host.nameOf(t));
@@ -392,13 +402,13 @@ var me = { export: !1 }, he = 1.5, ge = 32, _e = (e) => e.length < 2 ? e.join(""
 		this.clearShown(), this.listeners.clear(), this.failures.clear(), this.drawnAspects.clear(), this.rendering.clear(), this.goneNames.clear();
 	}
 }, L, R;
-function ye(e) {
+function xe(e) {
 	R = e, L = e.react;
 }
 //#endregion
 //#region src/store.ts
 var z = null, B = null;
-function be(e) {
+function Se(e) {
 	B = e, z = R.stores.create()((e) => ({
 		panels: 0,
 		tick: 0,
@@ -406,7 +416,7 @@ function be(e) {
 		bump: () => e((e) => ({ tick: e.tick + 1 }))
 	}));
 }
-function xe() {
+function Ce() {
 	B = null, z = null;
 }
 function V() {
@@ -429,11 +439,11 @@ function G(e) {
 		...e
 	} });
 }
-function Se(e) {
+function we(e) {
 	U().setDynParams(e);
 }
 function K(e, t) {
-	U().commitEdit(`${I}: ${e}`, { detail: t });
+	U().commitEdit(`${F}: ${e}`, { detail: t });
 }
 function q(e) {
 	let t = W();
@@ -441,85 +451,94 @@ function q(e) {
 	if (e === "size") return `Size ${t.scale}`;
 	if (e === "rotate") return `Rotation ${t.angle}`;
 }
-async function Ce(e) {
+function Te(e) {
+	let { key: t, values: n, through: r } = e;
+	if (r.length === 0) return R.i18n.t(t, n);
+	let i = new Intl.ListFormat(R.i18n.language(), { type: "conjunction" }).format(r);
+	return R.i18n.t(t, {
+		...n,
+		photos: i
+	});
+}
+async function Ee(e) {
 	await H().choose(e).catch((e) => {
 		R.ui.notify({
-			message: e instanceof Error ? e.message : String(e),
+			message: e instanceof I ? Te(e) : e instanceof Error ? e.message : String(e),
 			tone: "warning"
 		});
 	});
 }
 //#endregion
 //#region src/Handles.tsx
-var we = 24, Te = [
+var De = 24, Oe = [
 	"crop-resize-nwse",
 	"crop-resize-nesw",
 	"crop-resize-nwse",
 	"crop-resize-nesw"
-], Ee = {
+], ke = {
 	move: "move",
 	size: "size",
 	rotate: "rotate"
-}, De = (e) => Math.min(d.centre.max, Math.max(d.centre.min, e)), Oe = {
-	overlay: ke,
+}, Ae = (e) => Math.min(d.centre.max, Math.max(d.centre.min, e)), je = {
+	overlay: Me,
 	zoomable: !0
 };
-function ke() {
-	let e = R.develop.useDevelopOverlay(), t = R.stores.useDevelopStore((e) => e.paramBag), n = R.stores.useDevelopStore((e) => e.photoId);
+function Me() {
+	let e = R.develop.useDevelopOverlay(), t = R.i18n.useT(), n = R.stores.useDevelopStore((e) => e.paramBag), r = R.stores.useDevelopStore((e) => e.photoId);
 	R.stores.useDevelopStore((e) => e.params);
-	let r = L.useRef(null), i = L.useRef(null), [, a] = L.useState(0), o = () => {
-		let e = i.current;
-		e && (i.current = null, a((e) => e + 1), e.label && K(e.label, q(e.label)));
+	let i = L.useRef(null), a = L.useRef(null), [, o] = L.useState(0), s = () => {
+		let e = a.current;
+		e && (a.current = null, o((e) => e + 1), e.label && K(e.label, q(e.label)));
 	};
-	L.useEffect(() => o, [n]), L.useEffect(() => () => o(), []);
-	let { toScreen: s, toImage: c, radiusToImage: l } = e, u = g(t), d = H().openFrame();
-	if (!s || !c || !l || !n || !u || !d) return null;
-	let f = H().overlayAspect(u) ?? 1, p = W(), m = (e) => {
-		if (!r.current) return null;
-		let t = R.develop.framePoint(r.current, e.clientX, e.clientY);
-		return te(d, c(t.x, t.y));
-	}, h = (e) => (t) => {
+	L.useEffect(() => s, [r]), L.useEffect(() => () => s(), []);
+	let { toScreen: c, toImage: l, radiusToImage: u } = e, d = g(n), f = H().openFrame();
+	if (!c || !l || !u || !r || !d || !f) return null;
+	let p = H().overlayAspect(d) ?? 1, m = W(), h = (e) => {
+		if (!i.current) return null;
+		let t = R.develop.framePoint(i.current, e.clientX, e.clientY);
+		return te(f, l(t.x, t.y));
+	}, _ = (e) => (t) => {
 		if (t.button !== 0) return;
-		let n = m(t);
-		n && (t.preventDefault(), t.stopPropagation(), t.currentTarget.setPointerCapture(t.pointerId), i.current = {
+		let n = h(t);
+		n && (t.preventDefault(), t.stopPropagation(), t.currentTarget.setPointerCapture(t.pointerId), a.current = {
 			kind: e,
 			pointerId: t.pointerId,
 			start: n,
 			place: W(),
 			label: null
-		}, a((e) => e + 1));
-	}, _ = (e) => {
-		let t = i.current;
+		}, o((e) => e + 1));
+	}, v = (e) => {
+		let t = a.current;
 		if (!t || t.pointerId !== e.pointerId || e.buttons === 0) return;
-		let n = m(e);
+		let n = h(e);
 		if (!n || t.label === null && n.x === t.start.x && n.y === t.start.y) return;
 		let r = {
 			x: t.place.x,
 			y: t.place.y
 		};
 		t.kind === "move" ? G({
-			x: De(t.place.x + n.x - t.start.x),
-			y: De(t.place.y + n.y - t.start.y)
-		}) : t.kind === "size" ? G({ scale: ae(t.place, r, t.start, n, d.aspect) }) : G({ angle: oe(t.place, r, t.start, n, d.aspect) }), t.label = Ee[t.kind];
-	}, v = (e) => {
-		let t = i.current;
-		t && t.pointerId === e.pointerId && (e.currentTarget.hasPointerCapture(e.pointerId) && e.currentTarget.releasePointerCapture(e.pointerId), o());
-	}, y = {
-		onPointerMove: _,
-		onPointerUp: v,
-		onPointerCancel: v,
-		onLostPointerCapture: v
-	}, b = i.current, x = k(p, d), [S, C, w, T] = re(x, d.photoAspect, f).map((e) => s(e.x, e.y)), ee = {
-		x: (S.x + C.x) / 2,
-		y: (S.y + C.y) / 2
-	}, E = ie(x, d.photoAspect, f, l(we)), D = s(E.x, E.y), { HandleDot: O, HandleLine: A } = R.develop, j = [
-		S,
+			x: Ae(t.place.x + n.x - t.start.x),
+			y: Ae(t.place.y + n.y - t.start.y)
+		}) : t.kind === "size" ? G({ scale: ie(t.place, r, t.start, n, f.aspect) }) : G({ angle: ae(t.place, r, t.start, n, f.aspect) }), t.label = ke[t.kind];
+	}, y = (e) => {
+		let t = a.current;
+		t && t.pointerId === e.pointerId && (e.currentTarget.hasPointerCapture(e.pointerId) && e.currentTarget.releasePointerCapture(e.pointerId), s());
+	}, b = {
+		onPointerMove: v,
+		onPointerUp: y,
+		onPointerCancel: y,
+		onLostPointerCapture: y
+	}, x = a.current, S = k(m, f), [C, w, T, ee] = ne(S, f.photoAspect, p).map((e) => c(e.x, e.y)), E = {
+		x: (C.x + w.x) / 2,
+		y: (C.y + w.y) / 2
+	}, D = re(S, f.photoAspect, p, u(De)), O = c(D.x, D.y), { HandleDot: A, HandleLine: j } = R.develop, M = [
 		C,
 		w,
-		T
+		T,
+		ee
 	];
 	return /* @__PURE__ */ L.createElement("div", {
-		ref: r,
+		ref: i,
 		style: {
 			position: "absolute",
 			inset: 0,
@@ -533,8 +552,8 @@ function ke() {
 			cursor: R.cursors.resolve("crop-move"),
 			touchAction: "none"
 		},
-		onPointerDown: h("move"),
-		...y
+		onPointerDown: _("move"),
+		...b
 	}), /* @__PURE__ */ L.createElement("svg", {
 		width: "100%",
 		height: "100%",
@@ -544,32 +563,32 @@ function ke() {
 			overflow: "visible",
 			pointerEvents: "none"
 		}
-	}, j.map((e, t) => /* @__PURE__ */ L.createElement(A, {
+	}, M.map((e, t) => /* @__PURE__ */ L.createElement(j, {
 		key: `edge${t}`,
 		from: e,
-		to: j[(t + 1) % 4],
-		hot: b?.kind === "move"
-	})), /* @__PURE__ */ L.createElement(A, {
-		from: ee,
-		to: D,
-		hot: b?.kind === "rotate"
-	}), j.map((e, t) => /* @__PURE__ */ L.createElement(O, {
-		key: `corner${t}`,
-		"data-cm-corner": t,
+		to: M[(t + 1) % 4],
+		hot: x?.kind === "move"
+	})), /* @__PURE__ */ L.createElement(j, {
+		from: E,
+		to: O,
+		hot: x?.kind === "rotate"
+	}), M.map((e, n) => /* @__PURE__ */ L.createElement(A, {
+		key: `corner${n}`,
+		"data-cm-corner": n,
 		at: e,
-		cursor: Te[t],
-		hot: b?.kind === "size",
-		title: "Drag to size the photo laid over this one",
-		onPointerDown: h("size"),
-		...y
-	})), /* @__PURE__ */ L.createElement(O, {
+		cursor: Oe[n],
+		hot: x?.kind === "size",
+		title: t("Drag to size the photo laid over this one"),
+		onPointerDown: _("size"),
+		...b
+	})), /* @__PURE__ */ L.createElement(A, {
 		"data-cm-rotate": "",
-		at: D,
+		at: O,
 		cursor: "crop-rotate",
-		hot: b?.kind === "rotate",
-		title: "Drag to turn the photo laid over this one",
-		onPointerDown: h("rotate"),
-		...y
+		hot: x?.kind === "rotate",
+		title: t("Drag to turn the photo laid over this one"),
+		onPointerDown: _("rotate"),
+		...b
 	})));
 }
 //#endregion
@@ -582,31 +601,31 @@ var J = {
 	rotation: "Turns the other photo, in degrees clockwise on this one as it is cropped. Drag the knob above it on the photo to turn it there",
 	remove: "Take the other photo off this one"
 };
-function Ae(e) {
+function Ne(e, t) {
 	switch (e.kind) {
-		case "none": return "Choose a photo to lay over this one, from the photos the Library grid shows. You can also right-click a photo in the grid and choose Composite onto the open photo";
-		case "ready": return `${e.name}, drawn with its own edit. Choose another photo to swap it`;
-		case "failed": return `${e.name} couldn't be drawn, so nothing is drawn: its original may be offline or unreadable, or its frame too large to hold`;
-		case "missing": return `${e.name} isn't in the catalogue any more, so nothing is drawn. Choose another photo, or Remove`;
+		case "none": return t("Choose a photo to lay over this one, from the photos the Library grid shows. You can also right-click a photo in the grid and choose Composite onto the open photo");
+		case "ready": return t("{name}, drawn with its own edit. Choose another photo to swap it", { name: e.name });
+		case "failed": return t("{name} couldn't be drawn, so nothing is drawn: its original may be offline or unreadable, or its frame too large to hold", { name: e.name });
+		case "missing": return t("{name} isn't in the catalogue any more, so nothing is drawn. Choose another photo, or Remove", { name: e.name });
 	}
 }
 var Y = (e, t) => Number((Math.round(e / t) * t).toFixed((String(t).split(".")[1] ?? "").length)), X = (e, t) => Math.min(t.max, Math.max(t.min, e));
-function je({ bag: e, set: t, done: n, opacityTip: r }) {
-	let { Slider: i } = R.components, { Select: a } = R.ui, o = R.develop.blendModes.map((e, t) => ({
+function Pe({ bag: e, set: t, done: n, opacityTip: r }) {
+	let { Slider: i } = R.components, { Select: a } = R.ui, o = R.i18n.useT(), s = R.develop.blendModes.map((e, t) => ({
 		value: String(t),
-		label: e.label
+		label: o(e.label)
 	}));
 	return /* @__PURE__ */ L.createElement(L.Fragment, null, /* @__PURE__ */ L.createElement(a, {
 		value: String(b(e)),
-		options: o,
-		ariaLabel: "Blend mode",
-		title: J.mode,
+		options: s,
+		ariaLabel: o("Blend mode"),
+		title: o(J.mode),
 		onChange: (e) => {
 			t({ [l.mode]: Number(e) }), n("blend mode");
 		}
 	}), /* @__PURE__ */ L.createElement(i, {
-		label: "Opacity",
-		title: r,
+		label: o("Opacity"),
+		title: o(r),
 		value: y(e),
 		min: d.opacity.min,
 		max: d.opacity.max,
@@ -616,57 +635,57 @@ function je({ bag: e, set: t, done: n, opacityTip: r }) {
 		onCommit: () => n("opacity")
 	}));
 }
-function Me() {
+function Fe() {
 	let { Slider: e } = R.components, { Button: t, ProgressBar: n, Row: r, Select: i, Stack: a, Text: o } = R.ui, s = R.stores.useDevelopStore((e) => e.paramBag), c = R.stores.useDevelopStore((e) => e.photoId);
 	R.stores.useCatalogStore((e) => e.photos);
 	let l = R.catalog.useVisiblePhotos();
 	V()((e) => e.tick);
-	let f = R.develop.useCanvasToolHeld();
+	let f = R.develop.useCanvasToolHeld(), p = R.i18n.useT();
 	L.useEffect(() => (V().getState().panelShown(!0), () => V().getState().panelShown(!1)), []);
-	let p = H().status(s), m = p.kind === "ready" || p.kind === "failed" ? p.id : "", h = l.filter((e) => e.id !== c).map((e) => ({
+	let m = H().status(s), h = m.kind === "ready" || m.kind === "failed" ? m.id : "", g = l.filter((e) => e.id !== c).map((e) => ({
 		value: e.id,
 		label: R.catalog.photoDisplayName(e)
 	}));
-	(p.kind === "ready" || p.kind === "failed") && (h.some((e) => e.value === p.id) || h.unshift({
-		value: p.id,
-		label: p.name
+	(m.kind === "ready" || m.kind === "failed") && (g.some((e) => e.value === m.id) || g.unshift({
+		value: m.id,
+		label: m.name
 	}));
-	let g = p.kind === "missing" ? `Missing: ${p.name}` : "Choose a photo", _ = W(), v = p.kind !== "none", y = (p.kind === "ready" || p.kind === "failed") && H().drawing(p.id) ? `Drawing ${p.name}` : null;
+	let _ = m.kind === "missing" ? p("Missing: {name}", { name: m.name }) : p("Choose a photo"), v = W(), y = m.kind !== "none", b = (m.kind === "ready" || m.kind === "failed") && H().drawing(m.id) ? p("Drawing {name}", { name: m.name }) : null;
 	return /* @__PURE__ */ L.createElement(a, {
 		gap: 6,
 		style: { padding: 12 }
 	}, /* @__PURE__ */ L.createElement(i, {
-		value: m,
-		options: h,
-		placeholder: g,
-		ariaLabel: "Photo laid over this one",
-		title: Ae(p),
+		value: h,
+		options: g,
+		placeholder: _,
+		ariaLabel: p("Photo laid over this one"),
+		title: Ne(m, p),
 		onChange: (e) => {
-			e && Ce(e);
+			e && Ee(e);
 		}
-	}), y && /* @__PURE__ */ L.createElement(a, { gap: 4 }, /* @__PURE__ */ L.createElement(o, { tone: "secondary" }, y), /* @__PURE__ */ L.createElement(n, {
+	}), b && /* @__PURE__ */ L.createElement(a, { gap: 4 }, /* @__PURE__ */ L.createElement(o, { tone: "secondary" }, b), /* @__PURE__ */ L.createElement(n, {
 		indeterminate: !0,
-		label: y
+		label: b
 	})), /* @__PURE__ */ L.createElement(r, { gap: 4 }, /* @__PURE__ */ L.createElement(t, {
 		size: "sm",
 		active: f,
-		disabled: !v,
-		title: f ? "Stop placing the other photo (Esc)" : "Show handles on the photo: drag to move the other photo, a corner to size it, the knob above it to turn it",
-		onClick: () => R.develop.setCanvasTool(f ? null : Oe)
-	}, f ? "Done" : "Place"), /* @__PURE__ */ L.createElement(t, {
+		disabled: !y,
+		title: p(f ? "Stop placing the other photo (Esc)" : "Show handles on the photo: drag to move the other photo, a corner to size it, the knob above it to turn it"),
+		onClick: () => R.develop.setCanvasTool(f ? null : je)
+	}, p(f ? "Done" : "Place")), /* @__PURE__ */ L.createElement(t, {
 		size: "sm",
-		disabled: !v,
-		title: J.remove,
+		disabled: !y,
+		title: p(J.remove),
 		onClick: () => void H().remove()
-	}, "Remove")), v && /* @__PURE__ */ L.createElement(a, { gap: 2 }, /* @__PURE__ */ L.createElement(je, {
+	}, p("Remove"))), y && /* @__PURE__ */ L.createElement(a, { gap: 2 }, /* @__PURE__ */ L.createElement(Pe, {
 		bag: s,
-		set: Se,
+		set: we,
 		done: K,
 		opacityTip: J.opacity
 	}), /* @__PURE__ */ L.createElement(e, {
-		label: "Size",
-		title: J.size,
-		value: Y(_.scale, d.scale.step),
+		label: p("Size"),
+		title: p(J.size),
+		value: Y(v.scale, d.scale.step),
 		min: d.scale.min,
 		max: d.scale.max,
 		step: d.scale.step,
@@ -674,9 +693,9 @@ function Me() {
 		onChange: (e) => G({ scale: X(Y(e, d.scale.step), d.scale) }),
 		onCommit: () => K("size", q("size"))
 	}), /* @__PURE__ */ L.createElement(e, {
-		label: "Rotation",
-		title: J.rotation,
-		value: Y(_.angle, d.angle.step),
+		label: p("Rotation"),
+		title: p(J.rotation),
+		value: Y(v.angle, d.angle.step),
 		min: d.angle.min,
 		max: d.angle.max,
 		step: d.angle.step,
@@ -685,32 +704,32 @@ function Me() {
 		onCommit: () => K("rotate", q("rotate"))
 	})));
 }
-function Ne({ scope: e }) {
+function Ie({ scope: e }) {
 	let { Stack: t } = R.ui;
-	return /* @__PURE__ */ L.createElement(t, { gap: 2 }, /* @__PURE__ */ L.createElement(je, {
+	return /* @__PURE__ */ L.createElement(t, { gap: 2 }, /* @__PURE__ */ L.createElement(Pe, {
 		bag: e.getParams(),
 		set: (t) => e.setParams(t),
-		done: (t) => e.commit(`${I}: ${t}`),
+		done: (t) => e.commit(`${F}: ${t}`),
 		opacityTip: J.maskOpacity
 	}));
 }
-function Pe() {
+function Le() {
 	let e = R.develop.useParamScope();
-	return e.maskId === null ? /* @__PURE__ */ L.createElement(Me, null) : /* @__PURE__ */ L.createElement(Ne, { scope: e });
+	return e.maskId === null ? /* @__PURE__ */ L.createElement(Fe, null) : /* @__PURE__ */ L.createElement(Ie, { scope: e });
 }
 //#endregion
 //#region src/glsl.ts
-var Fe = "\nvec3 cmComposite(vec3 c, vec3 o, int m, float a) {\n  if (a <= 0.0) return c;\n  return mix(c, slBlend(m, clamp(c, 0.0, 1.0), o), a);\n}\nbool cmOverlayOk() {\n  vec4 t = texelFetch(overlay, ivec2(0), 0);\n  return t.a > 0.3 && t.a < 0.7 && t.r > 0.9 && t.g < 0.1;\n}\nbool cmPlaceOk() {\n  if (textureSize(place, 0).x < 3) return false;\n  float a = texelFetch(place, ivec2(1, 0), 0).a;\n  return a > 0.3 && a < 0.7;\n}\nvec4 cmOverlayAt(vec2 uv) {\n  vec4 p0 = texelFetch(place, ivec2(0, 0), 0);\n  vec4 p1 = texelFetch(place, ivec2(1, 0), 0);\n  vec2 centre = vec2(p0.x + p0.y / 1024.0, p0.z + p0.w / 1024.0);\n  float aspect = max(p1.z, 1e-3);\n  float frameAspect = max(texelFetch(place, ivec2(2, 0), 0).x, 1e-3);\n  ivec2 ts = textureSize(overlay, 0);\n  float oa = float(ts.x) / float(max(ts.y - 1, 1));\n  float h = min(1.0, frameAspect / oa) * p1.x;\n  vec2 size = vec2(h * oa, h);\n  float ang = p1.y * 6.28318530718;\n  vec2 d = vec2((uv.x - centre.x) * aspect, uv.y - centre.y);\n  vec2 q = vec2(cos(ang) * d.x + sin(ang) * d.y, -sin(ang) * d.x + cos(ang) * d.y);\n  vec2 o = q / max(size, vec2(1e-6)) + 0.5;\n  if (o.x < 0.0 || o.x > 1.0 || o.y < 0.0 || o.y > 1.0) return vec4(0.0);\n  float hh = float(ts.y);\n  float tv = clamp((1.0 + o.y * (hh - 1.0)) / hh, 1.5 / hh, 1.0 - 0.5 / hh);\n  return vec4(textureLod(overlay, vec2(o.x, tv), 0.0).rgb, 1.0);\n}\n", Ie = "\nif (opacity > 0.0 && cmPlaceOk() && cmOverlayOk()) {\n  vec4 cmO = cmOverlayAt(srcUv);\n  c = cmComposite(c, cmO.rgb, mode, cmO.a * opacity / 100.0);\n}\n";
+var Re = "\nvec3 cmComposite(vec3 c, vec3 o, int m, float a) {\n  if (a <= 0.0) return c;\n  return mix(c, slBlend(m, clamp(c, 0.0, 1.0), o), a);\n}\nbool cmOverlayOk() {\n  vec4 t = texelFetch(overlay, ivec2(0), 0);\n  return t.a > 0.3 && t.a < 0.7 && t.r > 0.9 && t.g < 0.1;\n}\nbool cmPlaceOk() {\n  if (textureSize(place, 0).x < 3) return false;\n  float a = texelFetch(place, ivec2(1, 0), 0).a;\n  return a > 0.3 && a < 0.7;\n}\nvec4 cmOverlayAt(vec2 uv) {\n  vec4 p0 = texelFetch(place, ivec2(0, 0), 0);\n  vec4 p1 = texelFetch(place, ivec2(1, 0), 0);\n  vec2 centre = vec2(p0.x + p0.y / 1024.0, p0.z + p0.w / 1024.0);\n  float aspect = max(p1.z, 1e-3);\n  float frameAspect = max(texelFetch(place, ivec2(2, 0), 0).x, 1e-3);\n  ivec2 ts = textureSize(overlay, 0);\n  float oa = float(ts.x) / float(max(ts.y - 1, 1));\n  float h = min(1.0, frameAspect / oa) * p1.x;\n  vec2 size = vec2(h * oa, h);\n  float ang = p1.y * 6.28318530718;\n  vec2 d = vec2((uv.x - centre.x) * aspect, uv.y - centre.y);\n  vec2 q = vec2(cos(ang) * d.x + sin(ang) * d.y, -sin(ang) * d.x + cos(ang) * d.y);\n  vec2 o = q / max(size, vec2(1e-6)) + 0.5;\n  if (o.x < 0.0 || o.x > 1.0 || o.y < 0.0 || o.y > 1.0) return vec4(0.0);\n  float hh = float(ts.y);\n  float tv = clamp((1.0 + o.y * (hh - 1.0)) / hh, 1.5 / hh, 1.0 - 0.5 / hh);\n  return vec4(textureLod(overlay, vec2(o.x, tv), 0.0).rgb, 1.0);\n}\n", ze = "\nif (opacity > 0.0 && cmPlaceOk() && cmOverlayOk()) {\n  vec4 cmO = cmOverlayAt(srcUv);\n  c = cmComposite(c, cmO.rgb, mode, cmO.a * opacity / 100.0);\n}\n";
 //#endregion
 //#region src/stage.ts
-function Le(e) {
+function Be(e) {
 	return {
 		id: t,
 		name: "Composite",
 		phase: "effects",
 		space: { encoding: "perceptual" },
-		glsl: Ie,
-		helpers: Fe,
+		glsl: ze,
+		helpers: Re,
 		uniforms: [{
 			key: "opacity",
 			glslType: "float",
@@ -755,11 +774,11 @@ function Le(e) {
 //#endregion
 //#region src/index.tsx
 var Z = null, Q = null, $ = [];
-function Re(e) {
+function Ve(e) {
 	let t = new OffscreenCanvas(e.width, e.height).getContext("2d");
 	return t ? (t.drawImage(e, 0, 0), t.getImageData(0, 0, e.width, e.height)) : null;
 }
-function ze(e) {
+function He(e) {
 	let n = () => e.stores.useDevelopStore.getState();
 	return {
 		photo: (t) => e.stores.useCatalogStore.getState().photos.find((e) => e.id === t),
@@ -780,7 +799,7 @@ function ze(e) {
 			let a = await e.develop.renderPhotoFrame(t, n, r, { maxEdge: i });
 			if (!a) return null;
 			try {
-				return Re(a);
+				return Ve(a);
 			} finally {
 				a.close();
 			}
@@ -788,26 +807,26 @@ function ze(e) {
 		setPlaceTexture: (n, r) => e.setStageTexture(t, a, r, n)
 	};
 }
-function Be() {
+function Ue() {
 	let e = Z?.stores.useDevelopStore.getState();
 	e && (e.setDynParams(S()), e.commitEdit("Composite reset", { detail: "All settings" }));
 }
-function Ve(e) {
-	ye(e), Z = e, Q?.dispose();
-	let o = new ve(ze(e));
-	Q = o, be(o), e.registerProcessingStage(Le(e.develop.blendModes.map((e) => e.label))), e.setStageTextureProvider(t, i, o.provideOverlay, { exportCopies: !0 }), e.setStageTextureProvider(t, a, o.providePlace), e.registerPanel({
+function We(e) {
+	xe(e), Z = e, Q?.dispose();
+	let o = new be(He(e));
+	Q = o, Se(o), e.registerProcessingStage(Be(e.develop.blendModes.map((e) => e.label))), e.setStageTextureProvider(t, i, o.provideOverlay, { exportCopies: !0 }), e.setStageTextureProvider(t, a, o.providePlace), e.registerPanel({
 		id: n,
 		title: "Composite",
-		component: Pe,
+		component: Le,
 		defaultDock: {
 			module: "develop",
 			direction: "right",
 			width: 268
 		},
 		modules: ["develop"],
-		onReset: Be,
+		onReset: Ue,
 		mask: {
-			component: Pe,
+			component: Le,
 			owns: [l.opacity, l.mode]
 		}
 	}), e.registerGridMenuItem({
@@ -818,7 +837,7 @@ function Ve(e) {
 			return t.length === 1 && n !== null && t[0] !== n;
 		},
 		onClick: (e) => {
-			e.length === 1 && Ce(e[0]);
+			e.length === 1 && Ee(e[0]);
 		}
 	});
 	let s = (e, t) => e.photoId !== t.photoId || e.paramBag !== t.paramBag || e.params !== t.params || e.sourceSize !== t.sourceSize;
@@ -843,14 +862,14 @@ function Ve(e) {
 		})
 	], o.syncOpen();
 }
-function He() {
+function Ge() {
 	if (Z) {
 		Z = null;
 		for (let e of $) e();
-		$ = [], Q?.dispose(), Q = null, xe();
+		$ = [], Q?.dispose(), Q = null, Ce();
 	}
 }
 //#endregion
-export { Ve as activate, He as deactivate, ze as hostFor };
+export { We as activate, Ge as deactivate, He as hostFor };
 
 //# sourceMappingURL=index.js.map

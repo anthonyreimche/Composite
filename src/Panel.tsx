@@ -12,7 +12,7 @@ import { chooseSource, commit, openPlace, placementDetail, write, writePlace } f
 import { PLACE_TOOL } from "./Handles";
 import { DEFAULT_PLACE, PARAM, RANGES, readMode, readOpacity, type Bag } from "./params";
 import { React, api } from "./rt";
-import type { ParamScope } from "./safelight";
+import type { ParamScope, SafelightAPI } from "./safelight";
 import { controller, store } from "./store";
 
 const TIPS = {
@@ -24,16 +24,18 @@ const TIPS = {
   remove: "Take the other photo off this one",
 };
 
-function sourceTip(status: Status): string {
+type Translate = SafelightAPI["i18n"]["t"];
+
+function sourceTip(status: Status, t: Translate): string {
   switch (status.kind) {
     case "none":
-      return "Choose a photo to lay over this one, from the photos the Library grid shows. You can also right-click a photo in the grid and choose Composite onto the open photo";
+      return t("Choose a photo to lay over this one, from the photos the Library grid shows. You can also right-click a photo in the grid and choose Composite onto the open photo");
     case "ready":
-      return `${status.name}, drawn with its own edit. Choose another photo to swap it`;
+      return t("{name}, drawn with its own edit. Choose another photo to swap it", { name: status.name });
     case "failed":
-      return `${status.name} couldn't be drawn, so nothing is drawn: its original may be offline or unreadable, or its frame too large to hold`;
+      return t("{name} couldn't be drawn, so nothing is drawn: its original may be offline or unreadable, or its frame too large to hold", { name: status.name });
     case "missing":
-      return `${status.name} isn't in the catalogue any more, so nothing is drawn. Choose another photo, or Remove`;
+      return t("{name} isn't in the catalogue any more, so nothing is drawn. Choose another photo, or Remove", { name: status.name });
   }
 }
 
@@ -43,22 +45,23 @@ const clamp = (v: number, range: { min: number; max: number }) => Math.min(range
 function Blending({ bag, set, done, opacityTip }: { bag: Bag; set: (patch: Record<string, unknown>) => void; done: (what: string) => void; opacityTip: string }) {
   const { Slider } = api.components;
   const { Select } = api.ui;
-  const options = api.develop.blendModes.map((m, i) => ({ value: String(i), label: m.label }));
+  const t = api.i18n.useT();
+  const options = api.develop.blendModes.map((m, i) => ({ value: String(i), label: t(m.label) }));
   return (
     <>
       <Select
         value={String(readMode(bag))}
         options={options}
-        ariaLabel="Blend mode"
-        title={TIPS.mode}
+        ariaLabel={t("Blend mode")}
+        title={t(TIPS.mode)}
         onChange={(v) => {
           set({ [PARAM.mode]: Number(v) });
           done("blend mode");
         }}
       />
       <Slider
-        label="Opacity"
-        title={opacityTip}
+        label={t("Opacity")}
+        title={t(opacityTip)}
         value={readOpacity(bag)}
         min={RANGES.opacity.min}
         max={RANGES.opacity.max}
@@ -80,6 +83,7 @@ function PhotoPanel() {
   const visible = api.catalog.useVisiblePhotos();
   store()((s) => s.tick);
   const held = api.develop.useCanvasToolHeld();
+  const t = api.i18n.useT();
 
   React.useEffect(() => {
     store().getState().panelShown(true);
@@ -92,10 +96,10 @@ function PhotoPanel() {
   if (status.kind === "ready" || status.kind === "failed") {
     if (!options.some((o) => o.value === status.id)) options.unshift({ value: status.id, label: status.name });
   }
-  const placeholder = status.kind === "missing" ? `Missing: ${status.name}` : "Choose a photo";
+  const placeholder = status.kind === "missing" ? t("Missing: {name}", { name: status.name }) : t("Choose a photo");
   const place = openPlace();
   const has = status.kind !== "none";
-  const busyLabel = (status.kind === "ready" || status.kind === "failed") && controller().drawing(status.id) ? `Drawing ${status.name}` : null;
+  const busyLabel = (status.kind === "ready" || status.kind === "failed") && controller().drawing(status.id) ? t("Drawing {name}", { name: status.name }) : null;
 
   return (
     <Stack gap={6} style={{ padding: 12 }}>
@@ -103,8 +107,8 @@ function PhotoPanel() {
         value={chosen}
         options={options}
         placeholder={placeholder}
-        ariaLabel="Photo laid over this one"
-        title={sourceTip(status)}
+        ariaLabel={t("Photo laid over this one")}
+        title={sourceTip(status, t)}
         onChange={(id) => {
           if (id) void chooseSource(id);
         }}
@@ -122,23 +126,23 @@ function PhotoPanel() {
           disabled={!has}
           title={
             held
-              ? "Stop placing the other photo (Esc)"
-              : "Show handles on the photo: drag to move the other photo, a corner to size it, the knob above it to turn it"
+              ? t("Stop placing the other photo (Esc)")
+              : t("Show handles on the photo: drag to move the other photo, a corner to size it, the knob above it to turn it")
           }
           onClick={() => api.develop.setCanvasTool(held ? null : PLACE_TOOL)}
         >
-          {held ? "Done" : "Place"}
+          {held ? t("Done") : t("Place")}
         </Button>
-        <Button size="sm" disabled={!has} title={TIPS.remove} onClick={() => void controller().remove()}>
-          Remove
+        <Button size="sm" disabled={!has} title={t(TIPS.remove)} onClick={() => void controller().remove()}>
+          {t("Remove")}
         </Button>
       </Row>
       {has && (
         <Stack gap={2}>
           <Blending bag={bag} set={write} done={commit} opacityTip={TIPS.opacity} />
           <Slider
-            label="Size"
-            title={TIPS.size}
+            label={t("Size")}
+            title={t(TIPS.size)}
             value={snap(place.scale, RANGES.scale.step)}
             min={RANGES.scale.min}
             max={RANGES.scale.max}
@@ -148,8 +152,8 @@ function PhotoPanel() {
             onCommit={() => commit("size", placementDetail("size"))}
           />
           <Slider
-            label="Rotation"
-            title={TIPS.rotation}
+            label={t("Rotation")}
+            title={t(TIPS.rotation)}
             value={snap(place.angle, RANGES.angle.step)}
             min={RANGES.angle.min}
             max={RANGES.angle.max}

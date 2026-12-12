@@ -24,6 +24,10 @@ Composite can be added to a mask from the Masking panel's Adjust menu. There it 
 - Paste Settings carries the other photo, its placement and blending to the photos you paste onto.
 - At Opacity 0 with no masks using it, Composite costs nothing: the renderer leaves it out.
 
+## Languages
+
+From 1.1.0, on Safelight 3.2.11 or newer, the panel, the handles, the grid's menu item and the notices follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Undo's step names stay in English, because they are saved with the edit.
+
 ## Licence
 
 GPL-3.0-or-later. See `LICENSE`.

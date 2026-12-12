@@ -45,6 +45,7 @@ export const PLACE_TOOL: CanvasTool = {
 
 export function PlaceOverlay() {
   const overlay = api.develop.useDevelopOverlay();
+  const t = api.i18n.useT();
   const bag = api.stores.useDevelopStore((s) => s.paramBag);
   const photoId = api.stores.useDevelopStore((s) => s.photoId);
   api.stores.useDevelopStore((s) => s.params);
@@ -136,7 +137,7 @@ export function PlaceOverlay() {
             at={pt}
             cursor={CORNER_CURSORS[i]}
             hot={held?.kind === "size"}
-            title="Drag to size the photo laid over this one"
+            title={t("Drag to size the photo laid over this one")}
             onPointerDown={begin("size")}
             {...tracking}
           />
@@ -146,7 +147,7 @@ export function PlaceOverlay() {
           at={knob}
           cursor="crop-rotate"
           hot={held?.kind === "rotate"}
-          title="Drag to turn the photo laid over this one"
+          title={t("Drag to turn the photo laid over this one")}
           onPointerDown={begin("rotate")}
           {...tracking}
         />

@@ -97,7 +97,13 @@ export interface Rig {
   setImageRect(rect: Rect | null, imageAspect?: number): void;
   /** What api.develop.geometry answers for the open photo's params. */
   setGeometry(geometry: PhotoGeometry): void;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
 }
+
+/** Fills `{name}` placeholders the way core does; plural forms aren't needed here. */
+const fill = (text: string, values?: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
 
 /** Core's blend modes (api.develop.blendModes), in its order. */
 export const BLEND_MODES = [
@@ -125,7 +131,15 @@ export const PHOTOS: FakePhoto[] = [
   { id: "other", filename: "OTHER.JPG", width: 3000, height: 2000 },
 ];
 
-export function fakeApi(initial: Record<string, unknown> = {}): Rig {
+export function fakeApi(
+  initial: Record<string, unknown> = {},
+  { language = "en", messages = {} as Record<string, string> } = {},
+): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return fill(messages[key] ?? key, values);
+  };
   const panels: PanelContribution[] = [];
   const stages: ProcessingStageContribution[] = [];
   const menuItems: GridMenuItemContribution[] = [];
@@ -268,6 +282,13 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       providerOptions.set(key, options);
     },
     dropStageTextureVariants: (_stage: string, key: string, variant?: string) => void dropped.push(`${key}/${variant ?? "*"}`),
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
+    },
     components: { Slider },
     cursors: { resolve: (token: string) => token },
     develop: {
@@ -322,6 +343,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     details,
     looks,
     frames,
+    asked,
     params: () => develop.getState().paramBag,
     patch: (bag) => develop.getState().setDynParams(bag),
     openPhoto: (id, bag = {}) => develop.setState({ photoId: id, paramBag: { ...bag } }),
