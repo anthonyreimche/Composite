@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { activate, deactivate } from "../src/index";
 import { CompositePanel } from "../src/Panel";
-import { PARAM } from "../src/params";
+import { OWN, PARAM } from "../src/params";
 import { React } from "../src/rt";
 import { BLEND_MODES, PHOTOS, fakeApi } from "./support/fake-api";
 
@@ -27,11 +27,12 @@ function setup(bag: Record<string, unknown> = {}) {
 const WITH_SOURCE = { [PARAM.overlay]: "src", [PARAM.name]: "SRC.JPG", [PARAM.opacity]: 100 };
 
 describe("choosing the photo", () => {
-  it("lists the grid's photos by name, leaving out the open one", () => {
+  it("lists the open photo as This photo, then the grid's others by name", () => {
     const { source } = setup();
     const options = [...source().querySelectorAll("option")].map((o) => [o.value, o.text]);
     expect(options).toEqual([
       ["", "Choose a photo"],
+      [OWN, "This photo"],
       ["src", "SRC.JPG"],
       ["other", "OTHER.JPG"],
     ]);
@@ -136,12 +137,45 @@ describe("with a photo laid over", () => {
   });
 });
 
+describe("blended with itself", () => {
+  const WITH_OWN = { [PARAM.overlay]: OWN, [PARAM.opacity]: 100, [PARAM.place]: { x: 0.2, y: 0.5, scale: 40, angle: 5 } };
+
+  it("shows This photo chosen, with its blending and nothing to place", () => {
+    const { rig, source, button, view } = setup(WITH_OWN);
+    expect(source().value).toBe(OWN);
+    expect(source().selectedOptions[0].text).toBe("This photo");
+    expect(source().title).toMatch(/blended with itself/);
+    expect(button("Place").disabled).toBe(true);
+    expect(button("Remove").disabled).toBe(false);
+    expect(rig.sliders(view.container).map((s) => s.label)).toEqual(["Opacity"]);
+    expect(view.getByRole("combobox", { name: "Blend mode" }).title).toMatch(/Normal leaves it as it is/);
+  });
+
+  it("is chosen from the list, letting the handles go", async () => {
+    const { rig, source, button } = setup(WITH_SOURCE);
+    fireEvent.click(button("Place"));
+    fireEvent.change(source(), { target: { value: OWN } });
+    await act(() => rig.settle());
+    expect(rig.params()[PARAM.overlay]).toBe(OWN);
+    expect(rig.tool()).toBeNull();
+    expect(rig.notices).toEqual([]);
+  });
+});
+
 describe("the values shown", () => {
   it("shows a handle-dragged size and rotation to the sliders' steps", () => {
     const { rig, view } = setup({ ...WITH_SOURCE, [PARAM.place]: { x: 0.5, y: 0.5, scale: 63.508422074185376, angle: 41.25893231102327 } });
     const [, size, rotation] = rig.sliders(view.container);
     expect(size.value).toBe(64);
     expect(rotation.value).toBe(41.3);
+  });
+});
+
+describe("turned off with the panel open", () => {
+  it("lets the panel go without an error", () => {
+    const { view } = setup(WITH_SOURCE);
+    deactivate();
+    expect(() => view.unmount()).not.toThrow();
   });
 });
 

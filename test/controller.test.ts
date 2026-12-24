@@ -5,9 +5,9 @@
 
 import { describe, expect, it } from "vitest";
 import { CompositeController, MAX_TEXTURE_BYTES, OVERLAY_EDGE, overlayEdge, type CompositeHost, type PhotoRecord } from "../src/controller";
-import { DEFAULT_PLACE, PARAM, START_OPACITY, clearedPatch, type Bag } from "../src/params";
+import { DEFAULT_PLACE, OWN, PARAM, START_OPACITY, clearedPatch, type Bag } from "../src/params";
 import { decodePlace, frameOf, onSource } from "../src/placement";
-import { MARKER, overlayBytes, type Pixels } from "../src/textures";
+import { MARKER, OWN_MARKER, overlayBytes, type Pixels } from "../src/textures";
 import type { CropRect, DevelopParams, StageTextureData } from "../src/safelight";
 import { geometry, WHOLE } from "./support/geometry";
 
@@ -173,6 +173,17 @@ describe("the overlay variant", () => {
     expect(controller.drawing("src")).toBe(false);
   });
 
+  it("is only a marker for a photo blended with itself, in the view and an export alike: it waits on no render, its own least of all", async () => {
+    const { controller, renders } = rig();
+    for (const use of [VIEW, EXPORT]) {
+      const tex = await controller.provideOverlay(OWN, signal, { [PARAM.overlay]: OWN }, use);
+      expect(tex).toMatchObject({ width: 1, height: 1, format: "rgba8" });
+      expect([...(tex?.data ?? [])]).toEqual([...OWN_MARKER]);
+    }
+    expect(renders).toEqual([]);
+    expect(controller.drawing(OWN)).toBe(false);
+  });
+
   it("skips the render once nothing needs the variant", async () => {
     const { controller, renders } = rig();
     const gone = new AbortController();
@@ -272,10 +283,31 @@ describe("choosing a photo", () => {
     expect(details).toEqual(["SRC.JPG"]);
   });
 
-  it("refuses the open photo itself", async () => {
-    const { controller, commits } = rig();
-    await expect(controller.choose("base")).rejects.toThrow("can't be laid over itself");
-    expect(commits).toEqual([]);
+  it("blends the open photo with itself as one undo step, naming no photo, so a paste blends each photo with itself", async () => {
+    const { controller, state, commits, details } = rig();
+    await controller.choose("base");
+    expect(state.bag).toEqual({ [PARAM.overlay]: OWN, [PARAM.opacity]: START_OPACITY });
+    expect(commits).toEqual(["Composite: choose photo"]);
+    expect(details).toEqual(["This photo"]);
+    expect(controller.status(state.bag)).toEqual({ kind: "own" });
+  });
+
+  it("goes from another photo to this one and back, keeping the blending and placement", async () => {
+    const { controller, state } = rig();
+    const kept = { [PARAM.opacity]: 40, [PARAM.mode]: 9, [PARAM.place]: { x: 0.3, y: 0.5, scale: 50, angle: 10 } };
+    state.bag = { [PARAM.overlay]: "src", [PARAM.name]: "SRC.JPG", ...kept };
+    await controller.choose(OWN);
+    expect(state.bag).toEqual({ [PARAM.overlay]: OWN, ...kept });
+    await controller.choose("src");
+    expect(state.bag).toEqual({ [PARAM.overlay]: "src", [PARAM.name]: "SRC.JPG", ...kept });
+  });
+
+  it("accepts a photo that is blended with itself: only its own look is laid over", async () => {
+    const { controller, looks, state } = rig();
+    looks.set("a", { [PARAM.overlay]: OWN });
+    looks.set("b", { [PARAM.overlay]: "a" });
+    await controller.choose("b");
+    expect(state.bag[PARAM.overlay]).toBe("b");
   });
 
   it("refuses a photo that already has the open photo laid over it", async () => {
@@ -321,6 +353,7 @@ describe("choosing a photo", () => {
     const { controller, state } = rig();
     state.openId = null;
     await expect(controller.choose("src")).rejects.toThrow("Open a photo in Develop first.");
+    await expect(controller.choose(OWN)).rejects.toThrow("Open a photo in Develop first.");
   });
 
   it("takes the overlay off with every value of the stage's", async () => {

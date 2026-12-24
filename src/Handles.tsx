@@ -12,7 +12,7 @@
 
 import type { PointerEvent } from "react";
 import { commit, openPlace, placementDetail, writePlace } from "./edit";
-import { RANGES, readSource, type Place } from "./params";
+import { OWN, RANGES, readSource, type Place } from "./params";
 import { angleAfterDrag, corners, onSource, rotateHandle, scaleAfterDrag, toFrame, type Pt } from "./placement";
 import { React, api } from "./rt";
 import type { CanvasTool } from "./safelight";
@@ -67,7 +67,7 @@ export function PlaceOverlay() {
   const { toScreen, toImage, radiusToImage } = overlay;
   const source = readSource(bag);
   const frame = controller().openFrame();
-  if (!toScreen || !toImage || !radiusToImage || !photoId || !source || !frame) return null;
+  if (!toScreen || !toImage || !radiusToImage || !photoId || !source || source === OWN || !frame) return null;
   const overlayAspect = controller().overlayAspect(source) ?? 1;
   const place = openPlace();
 

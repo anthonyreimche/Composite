@@ -9,6 +9,9 @@ export const MENU_ID = `${EXT_ID}.use`;
 /** The other photo, drawn with its own edit: one variant per source photo,
  *  named by the photo's id, which the bag holds under PARAM.overlay. */
 export const OVERLAY_TEXTURE = "overlay";
+/** The overlay variant of a photo blended with itself, whichever photo it is:
+ *  no photo's id, so a paste blends each photo with itself. */
+export const OWN = "this-photo";
 /** Where the overlay sits on a photo's source: one variant per photo, named by its id. */
 export const PLACE_TEXTURE = "place";
 /** The overlay's placement, a Place, kept in the bag and read into PLACE_TEXTURE. */
@@ -62,7 +65,7 @@ const clamp = (v: number, min: number, max: number): number => Math.min(max, Mat
 const within = (v: unknown, range: { min: number; max: number }, fallback: number): number =>
   finite(v) ? clamp(v, range.min, range.max) : fallback;
 
-/** The id of the photo laid over this one, or null when there is none. */
+/** The id of the photo laid over this one, OWN for the photo itself, or null when there is none. */
 export function readSource(bag: Bag | null | undefined): string | null {
   const v = bag?.[PARAM.overlay];
   return typeof v === "string" && VARIANT_NAME.test(v) ? v : null;
@@ -96,10 +99,10 @@ export function readMode(bag: Bag | null | undefined): number {
   return Number.isInteger(v) && (v as number) >= 0 && (v as number) < MODE_COUNT ? (v as number) : 0;
 }
 
-/** What a photo needs written to have `id` laid over it. A photo without an
+/** What a photo needs written to have `id` laid over it (OWN, without a name, for itself). A photo without an
  *  overlay yet starts at full opacity; one that has one keeps its blending
  *  and placement. */
-export function sourcePatch(bag: Bag, id: string, name: string): Record<string, unknown> {
+export function sourcePatch(bag: Bag, id: string, name?: string): Record<string, unknown> {
   const patch: Record<string, unknown> = { [PARAM.overlay]: id, [PARAM.name]: name };
   if (readOpacity(bag) < 0.5) patch[PARAM.opacity] = START_OPACITY;
   return patch;

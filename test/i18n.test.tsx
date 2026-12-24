@@ -13,7 +13,7 @@ import { chooseSource } from "../src/edit";
 import { PlaceOverlay } from "../src/Handles";
 import { activate, deactivate } from "../src/index";
 import { CompositePanel } from "../src/Panel";
-import { PARAM } from "../src/params";
+import { OWN, PARAM } from "../src/params";
 import { React } from "../src/rt";
 import manifest from "../safelight.json";
 import { PHOTOS, fakeApi, type Rig } from "./support/fake-api";
@@ -68,6 +68,10 @@ async function shownKeys(): Promise<Set<string>> {
   render(<CompositePanel />);
   cleanup();
 
+  use(started({ [PARAM.overlay]: OWN, [PARAM.opacity]: 100 }));
+  render(<CompositePanel />);
+  cleanup();
+
   const masked = use(started(WITH_SOURCE));
   masked.setMask("m1");
   render(<CompositePanel />);
@@ -81,7 +85,7 @@ async function shownKeys(): Promise<Set<string>> {
   const refused = use(started());
   refused.looks.set("src", { [PARAM.overlay]: "base" });
   refused.looks.set("other", { [PARAM.overlay]: "src" });
-  for (const id of ["base", "src", "other", "gone"]) await chooseSource(id);
+  for (const id of ["src", "other", "gone"]) await chooseSource(id);
   refused.openPhoto(null);
   await chooseSource("src");
 
@@ -126,10 +130,10 @@ describe("Composite in other languages", () => {
     const rig = started({}, { language: "de", messages: de });
     rig.looks.set("src", { [PARAM.overlay]: "other" });
     rig.looks.set("other", { [PARAM.overlay]: "base" });
-    await chooseSource("base");
+    await chooseSource("gone");
     await chooseSource("src");
     expect(rig.notices.map((n) => n.message)).toEqual([
-      de["A photo can't be laid over itself."],
+      de["That photo isn't in the catalogue any more."],
       de["{name} already has this photo laid over it, through {photos}: take that off first, or a photo would be drawn inside itself."]
         .replace("{name}", "SRC.JPG")
         .replace("{photos}", "OTHER.JPG"),

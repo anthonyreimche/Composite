@@ -3,23 +3,25 @@
 // with core's slBlend, draws nothing while either texture is missing, lays
 // the overlay where placement.ts says it sits (moved, sized and turned, in the
 // whole photo, a crop and a straightened crop), and blends by core's
-// reference of each mode.
+// reference of each mode. A photo blended with itself is blended with the
+// colour the stage received, in the photo and in each mask.
 //
 // Read at "pre-output" in the perceptual space: float32 `c` as every stage
 // left it, so the frame without the stage is the `c` the stage received.
 
 import { describe, expect, it } from "vitest";
 import { compositeStage } from "@composite/stage";
-import { OVERLAY_TEXTURE, PARAM, PLACE_TEXTURE, STAGE_ID, type Place } from "@composite/params";
+import { OVERLAY_TEXTURE, OWN, PARAM, PLACE_TEXTURE, STAGE_ID, type Place } from "@composite/params";
 import { frameOf, onSource, overlayUv, type SourcePlace } from "@composite/placement";
-import { overlayTexture, placeTexture } from "@composite/textures";
-import { MODE, blend, type Rgb } from "@/rendering/blend-modes";
-import { CURRENT_PROCESS_VERSION } from "@/catalog/types";
+import { overlayTexture, ownTexture, placeTexture } from "@composite/textures";
+import { BLEND_MODES, MODE, blend, type Rgb } from "@/rendering/blend-modes";
+import { CURRENT_PROCESS_VERSION, defaultMaskAdjustments, type Mask } from "@/catalog/types";
 import {
   OPEN_PROBE,
   type Frame,
   floatImage,
   identityParams,
+  masksStagesFor,
   rendererBuildError,
   withRenderer,
 } from "@/rendering/webgl/webgl.test-support";
@@ -28,7 +30,7 @@ import { geometry } from "@composite-test/support/geometry";
 const W = 64;
 const H = 32;
 const ASPECT = W / H;
-const STAGE = compositeStage();
+const STAGE = compositeStage(BLEND_MODES.map((m) => m.label));
 
 const SOURCE = floatImage(W, H, (x, y) => [0.1 + (0.8 * x) / W, 0.2 + (0.6 * y) / H, 0.5]);
 
@@ -157,4 +159,82 @@ describe("composite on the GPU", () => {
       expect(err).toBeLessThan(5e-3);
     });
   }
+});
+
+describe("a photo blended with itself on the GPU", () => {
+  // Past white in its right half, as a RAW's highlights are.
+  const BRIGHT = floatImage(W, H, (x, y) => (x < W / 2 ? [0.1 + x / W, 0.2 + (0.6 * y) / H, 0.5] : [1.8, 0.4, 1.2]));
+
+  const mask = (id: string, x0: number, bag: Record<string, unknown>): Mask => ({
+    id,
+    name: id,
+    visible: true,
+    invert: false,
+    opacity: 100,
+    adj: defaultMaskAdjustments(),
+    panels: [],
+    components: [{ id, kind: "linear", mode: "add", invert: false, linear: { x0, y0: 0, x1: x0 + 1e-4, y1: 0 } }],
+    bag,
+  });
+
+  function own(bag: Record<string, unknown> | null, masks: Mask[] = []): Frame {
+    const stages = [...masksStagesFor(CURRENT_PROCESS_VERSION), ...(bag ? [STAGE] : [])];
+    return withRenderer({ stages, pipeline: OPEN_PROBE }, (renderer) => {
+      renderer.setImage(BRIGHT);
+      renderer.setParams(identityParams({ processVersion: CURRENT_PROCESS_VERSION, masks }));
+      renderer.setStageTextures({ [`${OVERLAY_KEY}#${OWN}`]: ownTexture() });
+      if (bag) renderer.setContributedParams({ [OVERLAY_KEY]: OWN, ...bag });
+      const f = renderer.readFloatFrame("pre-output", Infinity, { encoding: "perceptual" });
+      if (!f) throw new Error("readFloatFrame returned null");
+      return f;
+    });
+  }
+
+  const clamp01 = (c: Rgb): Rgb => c.map((v) => Math.min(1, Math.max(0, v))) as Rgb;
+  /** `c` with `mode` of it and the photo's own `o` laid over at `a`. */
+  const blended = (c: Rgb, o: Rgb, mode: number, a: number): Rgb => {
+    const b = blend(mode, clamp01(c), clamp01(o));
+    return c.map((v, i) => v + a * (b[i] - clamp01(c)[i])) as Rgb;
+  };
+  /** The worst channel error of `got` against `want` of the photo without
+   *  Composite, but for column `seam`, which a mask's edge covers in part. */
+  const worst = (got: Frame, base: Frame, want: (c: Rgb, x: number) => Rgb, seam = -1): number => {
+    let err = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (x === seam) continue;
+        const expected = want(pixel(base, x, y), x);
+        pixel(got, x, y).forEach((v, i) => (err = Math.max(err, Math.abs(v - expected[i]))));
+      }
+    }
+    return err;
+  };
+
+  for (const id of ["multiply", "screen", "softLight"] as const) {
+    it(`blends ${id} at 60 % of the colour the stage receives, with no placement`, () => {
+      const base = own(null);
+      expect(worst(own({ [PARAM.opacity]: 60, [PARAM.mode]: MODE[id] }), base, (c) => blended(c, c, MODE[id], 0.6))).toBeLessThan(2e-3);
+    });
+  }
+
+  it("leaves the photo as it is in Normal, its highlights past white included", () => {
+    const base = own(null);
+    expect(base.data.reduce((a, b) => Math.max(a, b), 0)).toBeGreaterThan(1.05);
+    expect(worst(own({ [PARAM.opacity]: 100, [PARAM.mode]: MODE.normal }), base, (c) => c)).toBeLessThan(1e-4);
+  });
+
+  it("shows only inside a mask when the photo's opacity is 0", () => {
+    const base = own(null);
+    const masked = own({ [PARAM.opacity]: 0 }, [mask("right", 0.5, { [PARAM.opacity]: 100, [PARAM.mode]: MODE.multiply })]);
+    expect(worst(masked, base, (c, x) => (x < W / 2 ? c : blended(c, c, MODE.multiply, 1)), W / 2)).toBeLessThan(2e-3);
+    expect(worst(masked, base, (c) => c)).toBeGreaterThan(0.05);
+  });
+
+  it("blends each mask with the photo without its Composite, not with what the panel or another mask made", () => {
+    const base = own(null);
+    const everywhere = { [PARAM.opacity]: 100, [PARAM.mode]: MODE.multiply };
+    const out = own({ [PARAM.opacity]: 50, [PARAM.mode]: MODE.screen }, [mask("a", -1, everywhere), mask("b", -1, everywhere)]);
+    const want = (c: Rgb): Rgb => blended(blended(blended(c, c, MODE.screen, 0.5), c, MODE.multiply, 1), c, MODE.multiply, 1);
+    expect(worst(out, base, want)).toBeLessThan(3e-3);
+  });
 });

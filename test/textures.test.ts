@@ -3,7 +3,7 @@
 // draws for a variant it holds nothing for draws no overlay.
 
 import { describe, expect, it } from "vitest";
-import { MARKER, PLACE_MARKER, overlayTexture, placeTexture } from "../src/textures";
+import { MARKER, OWN_MARKER, PLACE_MARKER, overlayTexture, ownTexture, placeTexture } from "../src/textures";
 
 describe("the overlay texture", () => {
   it("holds the photo's rows below a marker row, opaque", () => {
@@ -11,6 +11,15 @@ describe("the overlay texture", () => {
     const tex = overlayTexture(pixels);
     expect(tex).toMatchObject({ width: 2, height: 2, format: "rgba8" });
     expect([...tex.data]).toEqual([...MARKER, ...MARKER, 10, 20, 30, 255, 40, 50, 60, 255]);
+  });
+});
+
+describe("the texture of a photo blended with itself", () => {
+  it("is one texel, told apart from another photo's marker and from the opaque black core draws for none", () => {
+    expect(ownTexture()).toMatchObject({ width: 1, height: 1, format: "rgba8" });
+    expect([...ownTexture().data]).toEqual([...OWN_MARKER]);
+    expect(OWN_MARKER).not.toEqual(MARKER);
+    expect(OWN_MARKER[3]).toBeLessThan(255);
   });
 });
 

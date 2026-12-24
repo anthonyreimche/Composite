@@ -2,15 +2,16 @@
 // The panel: the photo laid over this one, chosen from the photos the grid
 // shows; Place / Done (hold the handles on the photo or let them go) and
 // Remove; while the other photo is drawn, the busy line Sky Replacement
-// shows; then the blend mode, Opacity, Size and Rotation. A slider drag
+// shows; then the blend mode, Opacity, Size and Rotation. This photo, blended
+// with itself, has nothing to place: only the blending. A slider drag
 // writes live and commits on release, one undo step. In a mask it is the
 // mask's blend mode and opacity alone: the overlay and its placement are the
 // photo's.
 
-import { TITLE, type Status } from "./controller";
+import { OWN_NAME, TITLE, type Status } from "./controller";
 import { chooseSource, commit, openPlace, placementDetail, write, writePlace } from "./edit";
 import { PLACE_TOOL } from "./Handles";
-import { DEFAULT_PLACE, PARAM, RANGES, readMode, readOpacity, type Bag } from "./params";
+import { DEFAULT_PLACE, OWN, PARAM, RANGES, readMode, readOpacity, readSource, type Bag } from "./params";
 import { React, api } from "./rt";
 import type { ParamScope, SafelightAPI } from "./safelight";
 import { controller, store } from "./store";
@@ -22,6 +23,9 @@ const TIPS = {
   size: "The other photo's size, in percent of the largest that fits inside this one as it is cropped. Drag a corner on the photo to change it there",
   rotation: "Turns the other photo, in degrees clockwise on this one as it is cropped. Drag the knob above it on the photo to turn it there",
   remove: "Take the other photo off this one",
+  ownMode: "How the photo mixes with itself: Multiply to darken it, Screen to lighten it, Soft Light for more contrast. Normal leaves it as it is",
+  ownOpacity: "How strongly the blend with itself shows",
+  ownRemove: "Stop blending this photo with itself",
 };
 
 type Translate = SafelightAPI["i18n"]["t"];
@@ -29,7 +33,9 @@ type Translate = SafelightAPI["i18n"]["t"];
 function sourceTip(status: Status, t: Translate): string {
   switch (status.kind) {
     case "none":
-      return t("Choose a photo to lay over this one, from the photos the Library grid shows. You can also right-click a photo in the grid and choose Composite onto the open photo");
+      return t("Choose a photo to lay over this one, from the photos the Library grid shows, or This photo to blend it with itself. You can also right-click a photo in the grid and choose Composite onto the open photo");
+    case "own":
+      return t("This photo, blended with itself. Choose another photo to swap it");
     case "ready":
       return t("{name}, drawn with its own edit. Choose another photo to swap it", { name: status.name });
     case "failed":
@@ -46,6 +52,7 @@ function Blending({ bag, set, done, opacityTip }: { bag: Bag; set: (patch: Recor
   const { Slider } = api.components;
   const { Select } = api.ui;
   const t = api.i18n.useT();
+  const own = api.stores.useDevelopStore((s) => readSource(s.paramBag) === OWN);
   const options = api.develop.blendModes.map((m, i) => ({ value: String(i), label: t(m.label) }));
   return (
     <>
@@ -53,7 +60,7 @@ function Blending({ bag, set, done, opacityTip }: { bag: Bag; set: (patch: Recor
         value={String(readMode(bag))}
         options={options}
         ariaLabel={t("Blend mode")}
-        title={t(TIPS.mode)}
+        title={t(own ? TIPS.ownMode : TIPS.mode)}
         onChange={(v) => {
           set({ [PARAM.mode]: Number(v) });
           done("blend mode");
@@ -86,20 +93,29 @@ function PhotoPanel() {
   const t = api.i18n.useT();
 
   React.useEffect(() => {
-    store().getState().panelShown(true);
-    return () => store().getState().panelShown(false);
+    // Held for the cleanup, which can run once the extension is off and store() has gone.
+    const ui = store();
+    ui.getState().panelShown(true);
+    return () => ui.getState().panelShown(false);
   }, []);
 
   const status = controller().status(bag);
-  const chosen = status.kind === "ready" || status.kind === "failed" ? status.id : "";
-  const options = visible.filter((p) => p.id !== openId).map((p) => ({ value: p.id, label: api.catalog.photoDisplayName(p) }));
+  const own = status.kind === "own";
+  const chosen = own ? OWN : status.kind === "ready" || status.kind === "failed" ? status.id : "";
+  const others = visible.filter((p) => p.id !== openId).map((p) => ({ value: p.id, label: api.catalog.photoDisplayName(p) }));
+  const options = [{ value: OWN, label: t(OWN_NAME) }, ...others];
   if (status.kind === "ready" || status.kind === "failed") {
-    if (!options.some((o) => o.value === status.id)) options.unshift({ value: status.id, label: status.name });
+    if (!options.some((o) => o.value === status.id)) options.splice(1, 0, { value: status.id, label: status.name });
   }
   const placeholder = status.kind === "missing" ? t("Missing: {name}", { name: status.name }) : t("Choose a photo");
   const place = openPlace();
   const has = status.kind !== "none";
+  const placeable = has && !own;
   const busyLabel = (status.kind === "ready" || status.kind === "failed") && controller().drawing(status.id) ? t("Drawing {name}", { name: status.name }) : null;
+
+  React.useEffect(() => {
+    if (own && held) api.develop.setCanvasTool(null);
+  }, [own, held]);
 
   return (
     <Stack gap={6} style={{ padding: 12 }}>
@@ -123,7 +139,7 @@ function PhotoPanel() {
         <Button
           size="sm"
           active={held}
-          disabled={!has}
+          disabled={!placeable}
           title={
             held
               ? t("Stop placing the other photo (Esc)")
@@ -133,35 +149,39 @@ function PhotoPanel() {
         >
           {held ? t("Done") : t("Place")}
         </Button>
-        <Button size="sm" disabled={!has} title={t(TIPS.remove)} onClick={() => void controller().remove()}>
+        <Button size="sm" disabled={!has} title={t(own ? TIPS.ownRemove : TIPS.remove)} onClick={() => void controller().remove()}>
           {t("Remove")}
         </Button>
       </Row>
       {has && (
         <Stack gap={2}>
-          <Blending bag={bag} set={write} done={commit} opacityTip={TIPS.opacity} />
-          <Slider
-            label={t("Size")}
-            title={t(TIPS.size)}
-            value={snap(place.scale, RANGES.scale.step)}
-            min={RANGES.scale.min}
-            max={RANGES.scale.max}
-            step={RANGES.scale.step}
-            defaultValue={DEFAULT_PLACE.scale}
-            onChange={(v) => writePlace({ scale: clamp(snap(v, RANGES.scale.step), RANGES.scale) })}
-            onCommit={() => commit("size", placementDetail("size"))}
-          />
-          <Slider
-            label={t("Rotation")}
-            title={t(TIPS.rotation)}
-            value={snap(place.angle, RANGES.angle.step)}
-            min={RANGES.angle.min}
-            max={RANGES.angle.max}
-            step={RANGES.angle.step}
-            defaultValue={DEFAULT_PLACE.angle}
-            onChange={(v) => writePlace({ angle: clamp(snap(v, RANGES.angle.step), RANGES.angle) })}
-            onCommit={() => commit("rotate", placementDetail("rotate"))}
-          />
+          <Blending bag={bag} set={write} done={commit} opacityTip={own ? TIPS.ownOpacity : TIPS.opacity} />
+          {placeable && (
+            <>
+              <Slider
+                label={t("Size")}
+                title={t(TIPS.size)}
+                value={snap(place.scale, RANGES.scale.step)}
+                min={RANGES.scale.min}
+                max={RANGES.scale.max}
+                step={RANGES.scale.step}
+                defaultValue={DEFAULT_PLACE.scale}
+                onChange={(v) => writePlace({ scale: clamp(snap(v, RANGES.scale.step), RANGES.scale) })}
+                onCommit={() => commit("size", placementDetail("size"))}
+              />
+              <Slider
+                label={t("Rotation")}
+                title={t(TIPS.rotation)}
+                value={snap(place.angle, RANGES.angle.step)}
+                min={RANGES.angle.min}
+                max={RANGES.angle.max}
+                step={RANGES.angle.step}
+                defaultValue={DEFAULT_PLACE.angle}
+                onChange={(v) => writePlace({ angle: clamp(snap(v, RANGES.angle.step), RANGES.angle) })}
+                onCommit={() => commit("rotate", placementDetail("rotate"))}
+              />
+            </>
+          )}
         </Stack>
       )}
     </Stack>

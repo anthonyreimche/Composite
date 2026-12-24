@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { overlayEdge } from "../src/controller";
 import { activate, deactivate } from "../src/index";
-import { MENU_ID, OVERLAY_TEXTURE, PANEL_ID, PARAM, PLACE_TEXTURE, STAGE_ID } from "../src/params";
+import { MENU_ID, OVERLAY_TEXTURE, OWN, PANEL_ID, PARAM, PLACE_TEXTURE, STAGE_ID } from "../src/params";
 import { decodePlace } from "../src/placement";
 import { PHOTOS, fakeApi } from "./support/fake-api";
 
@@ -68,16 +68,26 @@ describe("activate", () => {
     expect(rig.dropped).toEqual([`${OVERLAY_TEXTURE}/src`]);
   });
 
-  it("offers Composite onto the open photo for one other photo, and lays it over", async () => {
+  it("offers Composite onto the open photo for one photo, and lays it over", async () => {
     const rig = started();
     const item = rig.menuItems[0];
     expect(item.enabled?.(["src"])).toBe(true);
-    expect(item.enabled?.(["base"])).toBe(false);
+    expect(item.enabled?.(["base"])).toBe(true);
     expect(item.enabled?.(["src", "other"])).toBe(false);
     item.onClick(["src"]);
     await rig.settle();
     expect(rig.params()[PARAM.overlay]).toBe("src");
     expect(rig.commits).toEqual(["Composite: choose photo"]);
+  });
+
+  it("blends the open photo with itself from the grid menu, and offers nothing with no photo open", async () => {
+    const rig = started();
+    rig.menuItems[0].onClick(["base"]);
+    await rig.settle();
+    expect(rig.params()[PARAM.overlay]).toBe(OWN);
+    expect(rig.notices).toEqual([]);
+    rig.openPhoto(null);
+    expect(rig.menuItems[0].enabled?.(["base"])).toBe(false);
   });
 
   it("says why a photo can't be laid over, as a notice", async () => {

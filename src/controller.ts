@@ -7,15 +7,17 @@
 // thumbnails' is drawn at the edge Develop draws at, quickly from the RAW
 // cache; an export's as large as core holds one texture.
 // The source is drawn with its own edit but its own Composite left out, so a
-// photo laid over another never waits on itself. The place texture is per
+// photo laid over another never waits on itself. A photo blended with itself
+// has no source to draw: its variant (OWN) is a marker, and the stage blends
+// the colour it receives. The place texture is per
 // photo: the open photo's is set as it is edited (syncOpen), core asks
 // providePlace() for any other photo's. Both carry the placement, kept in the
 // photo's frame, onto its source through the photo's own geometry, so an
 // export or a thumbnail draws it where Develop does.
 
-import { clearedPatch, readName, readPlace, readSource, sourcePatch, type Bag } from "./params";
+import { OWN, clearedPatch, readName, readPlace, readSource, sourcePatch, type Bag } from "./params";
 import { frameOf, onSource, type Frame } from "./placement";
-import { overlayBytes, overlayTexture, placeTexture, type Pixels } from "./textures";
+import { overlayBytes, overlayTexture, ownTexture, placeTexture, type Pixels } from "./textures";
 import type { CatalogPhoto, DevelopParams, PhotoGeometry, StageTextureData, StageVariantUse } from "./safelight";
 
 export type PhotoRecord = Pick<CatalogPhoto, "id" | "filename" | "copyName" | "width" | "height">;
@@ -74,6 +76,9 @@ const listed = (names: string[]) => (names.length < 2 ? names.join("") : `${name
 
 export const TITLE = "Composite";
 
+/** The open photo in the panel's list, and in Undo's step for choosing it. */
+export const OWN_NAME = "This photo";
+
 const fill = (text: string, values: Readonly<Record<string, string>>) => text.replace(/\{(\w+)\}/g, (token, name: string) => values[name] ?? token);
 
 /** Why a photo can't be laid over the open one. Its message is the English;
@@ -91,6 +96,7 @@ export class Refusal extends Error {
 
 export type Status =
   | { kind: "none" }
+  | { kind: "own" }
   | { kind: "ready" | "missing" | "failed"; id: string; name: string };
 
 export class CompositeController {
@@ -142,6 +148,7 @@ export class CompositeController {
   /** The overlay texture for source photo `id`, for core's provider: an
    *  export's copy, or every other frame's. */
   readonly provideOverlay = async (id: string, signal: AbortSignal, _bag: Bag = {}, use: StageVariantUse = VIEW): Promise<StageTextureData | null> => {
+    if (id === OWN) return ownTexture();
     if (!this.host.photo(id) || signal.aborted) return null;
     const shown = !use.export;
     if (shown) this.setRendering(id, 1);
@@ -232,7 +239,7 @@ export class CompositeController {
   async refusal(id: string): Promise<Refusal | null> {
     const open = this.host.openPhotoId();
     if (!open) return new Refusal("Open a photo in Develop first.");
-    if (id === open) return new Refusal("A photo can't be laid over itself.");
+    if (id === open || id === OWN) return null;
     const photo = this.host.photo(id);
     if (!photo) return new Refusal("That photo isn't in the catalogue any more.");
     const through: string[] = [];
@@ -256,11 +263,17 @@ export class CompositeController {
     return null;
   }
 
-  /** Lays photo `id` over the open photo, as one undo step; rejects with the
-   *  reason when it can't be. */
+  /** Lays photo `id` over the open photo, or blends the open photo with itself
+   *  for its own id or OWN, as one undo step; rejects with the reason when it
+   *  can't be. */
   async choose(id: string): Promise<void> {
     const reason = await this.refusal(id);
     if (reason) throw reason;
+    if (id === OWN || id === this.host.openPhotoId()) {
+      this.host.setBag(sourcePatch(this.host.openBag(), OWN));
+      await this.host.commit(`${TITLE}: choose photo`, OWN_NAME);
+      return;
+    }
     const photo = this.host.photo(id);
     if (!photo) return;
     this.host.setBag(sourcePatch(this.host.openBag(), id, this.host.nameOf(photo)));
@@ -280,6 +293,7 @@ export class CompositeController {
   status(bag: Bag): Status {
     const id = readSource(bag);
     if (id === null) return { kind: "none" };
+    if (id === OWN) return { kind: "own" };
     const photo = this.host.photo(id);
     if (!photo) return { kind: "missing", id, name: this.goneNames.get(id) ?? readName(bag) ?? id };
     return { kind: this.failures.has(id) ? "failed" : "ready", id, name: this.host.nameOf(photo) };

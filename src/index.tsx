@@ -89,10 +89,7 @@ export function activate(api: SafelightAPI): void {
   api.registerGridMenuItem({
     id: MENU_ID,
     label: "Composite onto the open photo",
-    enabled: (ids) => {
-      const open = api.stores.useDevelopStore.getState().photoId;
-      return ids.length === 1 && open !== null && ids[0] !== open;
-    },
+    enabled: (ids) => ids.length === 1 && api.stores.useDevelopStore.getState().photoId !== null,
     onClick: (ids) => {
       if (ids.length === 1) void chooseSource(ids[0]);
     },

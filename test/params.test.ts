@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PLACE,
+  OWN,
   PARAM,
   START_OPACITY,
   clearedPatch,
@@ -65,6 +66,11 @@ describe("choosing and removing", () => {
 
   it("keeps the opacity, mode and placement already set", () => {
     expect(sourcePatch({ [PARAM.opacity]: 40 }, "p2", "IMG_2.JPG")).toEqual({ [PARAM.overlay]: "p2", [PARAM.name]: "IMG_2.JPG" });
+  });
+
+  it("names no file for the photo itself", () => {
+    expect(readSource({ [PARAM.overlay]: OWN })).toBe(OWN);
+    expect(sourcePatch({}, OWN)).toEqual({ [PARAM.overlay]: OWN, [PARAM.name]: undefined, [PARAM.opacity]: START_OPACITY });
   });
 
   it("clears every value of the stage's", () => {

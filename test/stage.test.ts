@@ -62,8 +62,14 @@ describe("the composite stage", () => {
     for (const id of ["opacity", "mode"]) expect(HELPERS).not.toMatch(word(id));
   });
 
+  it("blends once however the source comes: each inlined slBlend adds seconds to a Direct3D 11 compile", () => {
+    expect(HELPERS.match(/slBlend\(/g)).toHaveLength(1);
+    expect(INLINE_GLSL.match(/cmComposite\(/g)).toHaveLength(1);
+  });
+
   it("checks both markers before drawing anything", () => {
     expect(INLINE_GLSL).toMatch(/cmOverlayOk\(\)/);
     expect(INLINE_GLSL).toMatch(/cmPlaceOk\(\)/);
+    expect(INLINE_GLSL).toMatch(/cmOverlayOwn\(\)/);
   });
 });

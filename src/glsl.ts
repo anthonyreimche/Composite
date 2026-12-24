@@ -5,19 +5,34 @@
 // The place texture holds the photo's placement on its source (placement.ts
 // encodePlace) in three half-float texels; the overlay texture holds the other photo's sRGB
 // below one marker row. The opaque black core draws for a variant it holds no
-// data for fails the markers, and the photo is left as it is. Reads are
-// fetches or explicit-LOD, so ANGLE on D3D11 keeps the branches around them.
+// data for fails the markers, and the photo is left as it is. A photo blended
+// with itself has a marker of its own for an overlay, and is blended with the
+// colour the stage receives: the photo without its Composite, in every render
+// alike. The masks' copies follow the stage in the same program, so they blend
+// with that colour too (cmOwn), not with what the stage or an earlier mask made
+// of it. Reads are fetches or explicit-LOD, so ANGLE on D3D11 keeps the
+// branches around them.
 //
 // Identifier rules: uniform and texture keys are rewritten into the stage's
 // namespace by whole-identifier replace, so the glsl uses `overlay`, `place`,
 // `opacity` and `mode` only as those, and the helpers (which name none of the
 // uniforms, so mask copies share them) carry a `cm` prefix.
 
-/** The overlay's helpers; the blend itself is core's slBlend. */
+/** The overlay's helpers; the blend itself is core's slBlend, called once: each
+ *  call is inlined whole and adds seconds to a Direct3D 11 compile. A photo
+ *  blended with itself (`own`) keeps what its colour holds outside [0, 1], so
+ *  Normal leaves it as it is. */
 export const HELPERS = `
-vec3 cmComposite(vec3 c, vec3 o, int m, float a) {
+vec3 cmOwn;
+bool cmOwnHeld = false;
+vec3 cmComposite(vec3 c, vec3 o, int m, float a, bool own) {
   if (a <= 0.0) return c;
-  return mix(c, slBlend(m, clamp(c, 0.0, 1.0), o), a);
+  vec3 beyond = own ? c - clamp(c, 0.0, 1.0) : vec3(0.0);
+  return mix(c, slBlend(m, clamp(c, 0.0, 1.0), o) + beyond, a);
+}
+bool cmOverlayOwn() {
+  vec4 t = texelFetch(overlay, ivec2(0), 0);
+  return t.a > 0.3 && t.a < 0.7 && t.g > 0.9 && t.r < 0.1;
 }
 bool cmOverlayOk() {
   vec4 t = texelFetch(overlay, ivec2(0), 0);
@@ -50,8 +65,15 @@ vec4 cmOverlayAt(vec2 uv) {
 `;
 
 export const INLINE_GLSL = `
-if (opacity > 0.0 && cmPlaceOk() && cmOverlayOk()) {
-  vec4 cmO = cmOverlayAt(srcUv);
-  c = cmComposite(c, cmO.rgb, mode, cmO.a * opacity / 100.0);
+if (!cmOwnHeld) {
+  cmOwn = c;
+  cmOwnHeld = true;
+}
+if (opacity > 0.0) {
+  bool cmSelf = cmOverlayOwn();
+  vec4 cmO = vec4(0.0);
+  if (cmSelf) cmO = vec4(clamp(cmOwn, 0.0, 1.0), 1.0);
+  else if (cmPlaceOk() && cmOverlayOk()) cmO = cmOverlayAt(srcUv);
+  c = cmComposite(c, cmO.rgb, mode, cmO.a * opacity / 100.0, cmSelf);
 }
 `;

@@ -10,6 +10,9 @@ import type { StageTextureData } from "./safelight";
 /** The marker row's texel: red at half alpha, which no opaque photo has. */
 export const MARKER: readonly number[] = [255, 0, 0, 128];
 
+/** The one texel a photo blended with itself has for an overlay: green at half alpha. */
+export const OWN_MARKER: readonly number[] = [0, 255, 0, 128];
+
 export const PLACE_MARKER = PLACE_MARKER_VALUE;
 
 export interface Pixels {
@@ -31,6 +34,10 @@ export function overlayTexture(px: Pixels): StageTextureData {
   data.set(px.data.subarray(0, 4 * width * height), 4 * width);
   for (let i = 0; i < width * height; i++) data[4 * (width + i) + 3] = 255;
   return { data, width, height: height + 1, format: "rgba8", version: 1 };
+}
+
+export function ownTexture(): StageTextureData {
+  return { data: new Uint8Array(OWN_MARKER), width: 1, height: 1, format: "rgba8", version: 1 };
 }
 
 export function placeTexture(place: SourcePlace, aspect: number, version: number): StageTextureData {
