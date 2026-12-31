@@ -25,6 +25,7 @@ With This photo chosen, a mask blends the photo with itself where it covers: Mul
 - While the other photo is being drawn (a RAW can take several seconds) the panel says so. If it is removed from the catalogue, or its original can't be read, nothing is drawn, and the list's tooltip says why. Moving or renaming it doesn't matter.
 - When you change the other photo's edit, or save its file again in another app, the photos it is laid over redraw it the next time they are drawn. On Safelight before 3.3.1, they may keep drawing the old file. A grid thumbnail drawn before keeps its look until the photo is next edited.
 - Paste Settings carries the other photo, its placement and blending to the photos you paste onto. This photo stays each photo's own: every photo you paste onto is blended with itself.
+- When Fill Edges fills the corners a straighten leaves empty, the other photo carries straight on into them, on the photo and in masks (Safelight 3.3.1 or newer).
 - At Opacity 0 with no masks using it, Composite costs nothing: the renderer leaves it out.
 
 ## Languages

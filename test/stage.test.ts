@@ -3,12 +3,13 @@
 // overlay's variant named by the bag and the placement's by the photo.
 
 import { describe, expect, it } from "vitest";
-import { HELPERS, INLINE_GLSL } from "../src/glsl";
+import { HELPERS, inlineGlsl } from "../src/glsl";
 import { MODE_COUNT, NAME_KEY, OVERLAY_TEXTURE, PLACE_KEY, PLACE_TEXTURE, STAGE_ID } from "../src/params";
 import { compositeStage } from "../src/stage";
 
 const MODE_LABELS = Array.from({ length: MODE_COUNT }, (_, i) => `Mode ${i}`);
-const stage = compositeStage(MODE_LABELS);
+const stage = compositeStage(MODE_LABELS, true);
+const INLINE_GLSL = inlineGlsl("slPlaceUv");
 const word = (id: string): RegExp => new RegExp(`\\b${id}\\b`);
 
 describe("the composite stage", () => {
@@ -54,7 +55,7 @@ describe("the composite stage", () => {
     expect(helpers.length).toBeGreaterThan(0);
     for (const name of helpers) expect(name.startsWith("cm")).toBe(true);
     expect(stage.glsl).toBe(INLINE_GLSL);
-    for (const id of ["opacity", "mode", "srcUv", "c"]) expect(INLINE_GLSL).toMatch(word(id));
+    for (const id of ["opacity", "mode", "slPlaceUv", "c"]) expect(INLINE_GLSL).toMatch(word(id));
     for (const id of ["overlay", "place"]) expect(HELPERS).toMatch(word(id));
   });
 
@@ -65,6 +66,13 @@ describe("the composite stage", () => {
   it("blends once however the source comes: each inlined slBlend adds seconds to a Direct3D 11 compile", () => {
     expect(HELPERS.match(/slBlend\(/g)).toHaveLength(1);
     expect(INLINE_GLSL.match(/cmComposite\(/g)).toHaveLength(1);
+  });
+
+  it("lays the overlay by where a pixel lies, on a Safelight that tells it", () => {
+    expect(stage.glsl).toContain("cmOverlayAt(slPlaceUv)");
+    const { glsl, helpers = "" } = compositeStage(MODE_LABELS, false);
+    expect(glsl).toContain("cmOverlayAt(srcUv)");
+    expect(glsl + helpers).not.toContain("slPlaceUv");
   });
 
   it("checks both markers before drawing anything", () => {

@@ -751,16 +751,28 @@ function Ve() {
 }
 //#endregion
 //#region src/glsl.ts
-var He = "\nvec3 cmOwn;\nbool cmOwnHeld = false;\nvec3 cmComposite(vec3 c, vec3 o, int m, float a, bool own) {\n  if (a <= 0.0) return c;\n  vec3 beyond = own ? c - clamp(c, 0.0, 1.0) : vec3(0.0);\n  return mix(c, slBlend(m, clamp(c, 0.0, 1.0), o) + beyond, a);\n}\nbool cmOverlayOwn() {\n  vec4 t = texelFetch(overlay, ivec2(0), 0);\n  return t.a > 0.3 && t.a < 0.7 && t.g > 0.9 && t.r < 0.1;\n}\nbool cmOverlayOk() {\n  vec4 t = texelFetch(overlay, ivec2(0), 0);\n  return t.a > 0.3 && t.a < 0.7 && t.r > 0.9 && t.g < 0.1;\n}\nbool cmPlaceOk() {\n  if (textureSize(place, 0).x < 3) return false;\n  float a = texelFetch(place, ivec2(1, 0), 0).a;\n  return a > 0.3 && a < 0.7;\n}\nvec4 cmOverlayAt(vec2 uv) {\n  vec4 p0 = texelFetch(place, ivec2(0, 0), 0);\n  vec4 p1 = texelFetch(place, ivec2(1, 0), 0);\n  vec2 centre = vec2(p0.x + p0.y / 1024.0, p0.z + p0.w / 1024.0);\n  float aspect = max(p1.z, 1e-3);\n  float frameAspect = max(texelFetch(place, ivec2(2, 0), 0).x, 1e-3);\n  ivec2 ts = textureSize(overlay, 0);\n  float oa = float(ts.x) / float(max(ts.y - 1, 1));\n  float h = min(1.0, frameAspect / oa) * p1.x;\n  vec2 size = vec2(h * oa, h);\n  float ang = p1.y * 6.28318530718;\n  vec2 d = vec2((uv.x - centre.x) * aspect, uv.y - centre.y);\n  vec2 q = vec2(cos(ang) * d.x + sin(ang) * d.y, -sin(ang) * d.x + cos(ang) * d.y);\n  vec2 o = q / max(size, vec2(1e-6)) + 0.5;\n  if (o.x < 0.0 || o.x > 1.0 || o.y < 0.0 || o.y > 1.0) return vec4(0.0);\n  float hh = float(ts.y);\n  float tv = clamp((1.0 + o.y * (hh - 1.0)) / hh, 1.5 / hh, 1.0 - 0.5 / hh);\n  return vec4(textureLod(overlay, vec2(o.x, tv), 0.0).rgb, 1.0);\n}\n", Ue = "\nif (!cmOwnHeld) {\n  cmOwn = c;\n  cmOwnHeld = true;\n}\nif (opacity > 0.0) {\n  bool cmSelf = cmOverlayOwn();\n  vec4 cmO = vec4(0.0);\n  if (cmSelf) cmO = vec4(clamp(cmOwn, 0.0, 1.0), 1.0);\n  else if (cmPlaceOk() && cmOverlayOk()) cmO = cmOverlayAt(srcUv);\n  c = cmComposite(c, cmO.rgb, mode, cmO.a * opacity / 100.0, cmSelf);\n}\n";
+var He = "\nvec3 cmOwn;\nbool cmOwnHeld = false;\nvec3 cmComposite(vec3 c, vec3 o, int m, float a, bool own) {\n  if (a <= 0.0) return c;\n  vec3 beyond = own ? c - clamp(c, 0.0, 1.0) : vec3(0.0);\n  return mix(c, slBlend(m, clamp(c, 0.0, 1.0), o) + beyond, a);\n}\nbool cmOverlayOwn() {\n  vec4 t = texelFetch(overlay, ivec2(0), 0);\n  return t.a > 0.3 && t.a < 0.7 && t.g > 0.9 && t.r < 0.1;\n}\nbool cmOverlayOk() {\n  vec4 t = texelFetch(overlay, ivec2(0), 0);\n  return t.a > 0.3 && t.a < 0.7 && t.r > 0.9 && t.g < 0.1;\n}\nbool cmPlaceOk() {\n  if (textureSize(place, 0).x < 3) return false;\n  float a = texelFetch(place, ivec2(1, 0), 0).a;\n  return a > 0.3 && a < 0.7;\n}\nvec4 cmOverlayAt(vec2 uv) {\n  vec4 p0 = texelFetch(place, ivec2(0, 0), 0);\n  vec4 p1 = texelFetch(place, ivec2(1, 0), 0);\n  vec2 centre = vec2(p0.x + p0.y / 1024.0, p0.z + p0.w / 1024.0);\n  float aspect = max(p1.z, 1e-3);\n  float frameAspect = max(texelFetch(place, ivec2(2, 0), 0).x, 1e-3);\n  ivec2 ts = textureSize(overlay, 0);\n  float oa = float(ts.x) / float(max(ts.y - 1, 1));\n  float h = min(1.0, frameAspect / oa) * p1.x;\n  vec2 size = vec2(h * oa, h);\n  float ang = p1.y * 6.28318530718;\n  vec2 d = vec2((uv.x - centre.x) * aspect, uv.y - centre.y);\n  vec2 q = vec2(cos(ang) * d.x + sin(ang) * d.y, -sin(ang) * d.x + cos(ang) * d.y);\n  vec2 o = q / max(size, vec2(1e-6)) + 0.5;\n  if (o.x < 0.0 || o.x > 1.0 || o.y < 0.0 || o.y > 1.0) return vec4(0.0);\n  float hh = float(ts.y);\n  float tv = clamp((1.0 + o.y * (hh - 1.0)) / hh, 1.5 / hh, 1.0 - 0.5 / hh);\n  return vec4(textureLod(overlay, vec2(o.x, tv), 0.0).rgb, 1.0);\n}\n", Ue = (e) => `
+if (!cmOwnHeld) {
+  cmOwn = c;
+  cmOwnHeld = true;
+}
+if (opacity > 0.0) {
+  bool cmSelf = cmOverlayOwn();
+  vec4 cmO = vec4(0.0);
+  if (cmSelf) cmO = vec4(clamp(cmOwn, 0.0, 1.0), 1.0);
+  else if (cmPlaceOk() && cmOverlayOk()) cmO = cmOverlayAt(${e});
+  c = cmComposite(c, cmO.rgb, mode, cmO.a * opacity / 100.0, cmSelf);
+}
+`;
 //#endregion
 //#region src/stage.ts
-function We(e) {
+function We(e, n) {
 	return {
 		id: t,
 		name: "Composite",
 		phase: "effects",
 		space: { encoding: "perceptual" },
-		glsl: Ue,
+		glsl: Ue(n ? "slPlaceUv" : "srcUv"),
 		helpers: He,
 		uniforms: [{
 			key: "opacity",
@@ -846,10 +858,11 @@ function Je() {
 	let e = Z?.stores.useDevelopStore.getState();
 	e && (e.setDynParams(C()), e.commitEdit("Composite reset", { detail: "All settings" }));
 }
-function Ye(e) {
+var Ye = (e) => "registerLibraryGrouping" in e;
+function Xe(e) {
 	Te(e), Z = e, Q?.dispose();
 	let a = new we(qe(e));
-	Q = a, Ee(a), e.registerProcessingStage(We(e.develop.blendModes.map((e) => e.label))), e.setStageTextureProvider(t, i, a.provideOverlay, { exportCopies: !0 }), e.setStageTextureProvider(t, o, a.providePlace), e.registerPanel({
+	Q = a, Ee(a), e.registerProcessingStage(We(e.develop.blendModes.map((e) => e.label), Ye(e))), e.setStageTextureProvider(t, i, a.provideOverlay, { exportCopies: !0 }), e.setStageTextureProvider(t, o, a.providePlace), e.registerPanel({
 		id: n,
 		title: "Composite",
 		component: Ve,
@@ -901,7 +914,7 @@ function Ye(e) {
 		})
 	], a.syncOpen();
 }
-function Xe() {
+function Ze() {
 	if (Z) {
 		Z = null;
 		for (let e of $) e();
@@ -909,6 +922,6 @@ function Xe() {
 	}
 }
 //#endregion
-export { Ye as activate, Xe as deactivate, qe as hostFor };
+export { Xe as activate, Ze as deactivate, qe as hostFor };
 
 //# sourceMappingURL=index.js.map

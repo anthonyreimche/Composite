@@ -26,6 +26,8 @@ if (!core) {
   process.exit(2);
 }
 
+/** Whether this checkout tells a stage where a pixel past the photo's edge lies (3.3.1). */
+const places = fs.readFileSync(path.join(core, "src", "rendering", "webgl", "shaders.ts"), "utf8").includes("slPlaceUv");
 const specDir = path.join(core, "src", "rendering", "webgl", "__composite_gpu__");
 const specFile = path.join(specDir, "composite.webgl.test.ts");
 const configFile = path.join(core, "vitest.composite-gpu.config.ts");
@@ -44,7 +46,7 @@ const EXT = ${JSON.stringify(extension)};
 
 export default defineConfig({
   cacheDir: "node_modules/.vite-cache-composite-gpu",
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __CORE_PLACES__: "${places}" },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),

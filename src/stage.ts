@@ -7,18 +7,20 @@
 // copies run with the mask's opacity and mode, and share the overlay and the
 // photo's placement, which live in textures.
 
-import { HELPERS, INLINE_GLSL } from "./glsl";
+import { HELPERS, inlineGlsl } from "./glsl";
 import { MODE_COUNT, NAME_KEY, OVERLAY_TEXTURE, PLACE_KEY, PLACE_TEXTURE, RANGES, STAGE_ID } from "./params";
 import type { ProcessingStageContribution } from "./safelight";
 
-/** `modeLabels` names the blend modes, as core's list (api.develop.blendModes) gives them. */
-export function compositeStage(modeLabels: readonly string[]): ProcessingStageContribution {
+/** `modeLabels` names the blend modes, as core's list (api.develop.blendModes) gives them.
+ *  `places`: whether Safelight tells a stage where a pixel past the photo's edge
+ *  lies (slPlaceUv, 3.3.1). A stage naming it doesn't build on one that doesn't. */
+export function compositeStage(modeLabels: readonly string[], places: boolean): ProcessingStageContribution {
   return {
     id: STAGE_ID,
     name: "Composite",
     phase: "effects",
     space: { encoding: "perceptual" },
-    glsl: INLINE_GLSL,
+    glsl: inlineGlsl(places ? "slPlaceUv" : "srcUv"),
     helpers: HELPERS,
     uniforms: [
       {

@@ -77,6 +77,10 @@ function reset(): void {
   void dev.commitEdit("Composite reset", { detail: "All settings" });
 }
 
+/** Whether stages can read slPlaceUv, which came in Safelight 3.3.1. Nothing
+ *  names a shader's variables, so this looks for a call that came with it. */
+const tellsPlaces = (api: SafelightAPI): boolean => "registerLibraryGrouping" in api;
+
 export function activate(api: SafelightAPI): void {
   initRuntime(api);
   host = api;
@@ -84,7 +88,7 @@ export function activate(api: SafelightAPI): void {
   const c = new CompositeController(hostFor(api));
   running = c;
   initStore(c);
-  api.registerProcessingStage(compositeStage(api.develop.blendModes.map((m) => m.label)));
+  api.registerProcessingStage(compositeStage(api.develop.blendModes.map((m) => m.label), tellsPlaces(api)));
   api.setStageTextureProvider(STAGE_ID, OVERLAY_TEXTURE, c.provideOverlay, { exportCopies: true });
   api.setStageTextureProvider(STAGE_ID, PLACE_TEXTURE, c.providePlace);
   api.registerPanel({

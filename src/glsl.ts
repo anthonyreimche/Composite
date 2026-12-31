@@ -64,7 +64,10 @@ vec4 cmOverlayAt(vec2 uv) {
 }
 `;
 
-export const INLINE_GLSL = `
+/** `at` is where the pixel lies in the photo. Past the photo's edge, where
+ *  another extension fills the frame, that is slPlaceUv (Safelight 3.3.1):
+ *  srcUv is where the pixel was copied from. Everywhere else the two are equal. */
+export const inlineGlsl = (at: "srcUv" | "slPlaceUv"): string => `
 if (!cmOwnHeld) {
   cmOwn = c;
   cmOwnHeld = true;
@@ -73,7 +76,7 @@ if (opacity > 0.0) {
   bool cmSelf = cmOverlayOwn();
   vec4 cmO = vec4(0.0);
   if (cmSelf) cmO = vec4(clamp(cmOwn, 0.0, 1.0), 1.0);
-  else if (cmPlaceOk() && cmOverlayOk()) cmO = cmOverlayAt(srcUv);
+  else if (cmPlaceOk() && cmOverlayOk()) cmO = cmOverlayAt(${at});
   c = cmComposite(c, cmO.rgb, mode, cmO.a * opacity / 100.0, cmSelf);
 }
 `;

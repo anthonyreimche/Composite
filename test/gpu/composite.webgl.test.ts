@@ -25,12 +25,15 @@ import {
   rendererBuildError,
   withRenderer,
 } from "@/rendering/webgl/webgl.test-support";
+import type { ProcessingStageContribution } from "@/extensions/types";
 import { geometry } from "@composite-test/support/geometry";
 
 const W = 64;
 const H = 32;
 const ASPECT = W / H;
-const STAGE = compositeStage(BLEND_MODES.map((m) => m.label));
+declare const __CORE_PLACES__: boolean;
+const PLACES = __CORE_PLACES__;
+const STAGE = compositeStage(BLEND_MODES.map((m) => m.label), PLACES);
 
 const SOURCE = floatImage(W, H, (x, y) => [0.1 + (0.8 * x) / W, 0.2 + (0.6 * y) / H, 0.5]);
 
@@ -236,5 +239,68 @@ describe("a photo blended with itself on the GPU", () => {
     const out = own({ [PARAM.opacity]: 50, [PARAM.mode]: MODE.screen }, [mask("a", -1, everywhere), mask("b", -1, everywhere)]);
     const want = (c: Rgb): Rgb => blended(blended(blended(c, c, MODE.screen, 0.5), c, MODE.multiply, 1), c, MODE.multiply, 1);
     expect(worst(out, base, want)).toBeLessThan(3e-3);
+  });
+});
+
+/** The frame reads the photo SHIFT px to its left: its first columns lie past the edge. */
+const SHIFT = 16;
+const shiftStage: ProcessingStageContribution = {
+  id: "test.shift",
+  name: "Shift",
+  phase: "geometry",
+  uniforms: [],
+  glsl: `srcUv.x -= ${(SHIFT / W).toFixed(8)};`,
+};
+/** Fills them with a copy from COPY px further right, or, for `nowhere`, says
+ *  every pixel lies far outside, as a measuring frame does. */
+const COPY = 32;
+const fillStage = (nowhere = false): ProcessingStageContribution => ({
+  id: "test.fill",
+  name: "Fill",
+  phase: "geometry",
+  fillsFrame: true,
+  uniforms: [],
+  glsl: nowhere
+    ? "slFilled = true; srcUv = vUv; slPlaceUv = vec2(-1000.0);"
+    : `slFilled = true; if (srcUv.x < 0.0) srcUv.x += ${(COPY / W).toFixed(8)};`,
+});
+
+describe.skipIf(!PLACES)("past the photo's edge, where another extension fills the frame", () => {
+  const drawn = (bag: Record<string, unknown> | null, place: SourcePlace): Frame =>
+    withRenderer({ stages: [shiftStage, fillStage(), ...(bag ? [STAGE] : [])], pipeline: OPEN_PROBE }, (renderer) => {
+      renderer.setImage(SOURCE);
+      renderer.setParams(identityParams({ processVersion: CURRENT_PROCESS_VERSION }));
+      renderer.setStageTextures({ [`${OVERLAY_KEY}#src`]: overlayTexture(overlayPixels()), [`${PLACE_TEXTURE_KEY}#p1`]: placeTexture(place, ASPECT, 1) });
+      if (bag) renderer.setContributedParams({ [OVERLAY_KEY]: "src", [PLACE_TEXTURE_KEY]: "p1", ...bag });
+      const f = renderer.readFloatFrame("pre-output", Infinity, { encoding: "perceptual" });
+      if (!f) throw new Error("readFloatFrame returned null");
+      return f;
+    });
+
+  // Laid across the photo's left edge, and where the copies come from.
+  for (const x of [0.02, 0.3]) {
+    it(`lays the overlay at ${x} once, straight on across the edge`, () => {
+      const place = onWhole({ x, y: 0.5, scale: 40, angle: 0 });
+      const base = drawn(null, place);
+      const out = drawn({ [PARAM.opacity]: 100 }, place);
+      // Where the overlay sits in the frame, which lies SHIFT px to the photo's left.
+      const { err, covered } = check({ ...place, x: place.x + SHIFT / W }, out, base, normal);
+      expect(covered).toBeGreaterThan(20);
+      expect(err).toBeLessThan(5e-3);
+    });
+  }
+
+  it("draws every other frame as the stage without places does, bit for bit", () => {
+    const place = onWhole({ x: 0.4, y: 0.5, scale: 70, angle: 15 });
+    const plain = compositeStage(BLEND_MODES.map((m) => m.label), false);
+    const of = (stage: ProcessingStageContribution) =>
+      withRenderer({ stages: [stage], pipeline: OPEN_PROBE }, (renderer) => {
+        renderer.setImage(SOURCE);
+        renderer.setParams(identityParams({ processVersion: CURRENT_PROCESS_VERSION, straighten: 8 }));
+        renderer.setStageTextures({ [`${OVERLAY_KEY}#src`]: overlayTexture(overlayPixels()), [`${PLACE_TEXTURE_KEY}#p1`]: placeTexture(place, ASPECT, 1) });
+        renderer.setContributedParams({ [OVERLAY_KEY]: "src", [PLACE_TEXTURE_KEY]: "p1", [PARAM.opacity]: 80 });
+        return renderer.readFloatFrame("pre-output", Infinity, { encoding: "perceptual" })?.data;
+      });
+    expect(of(STAGE)).toEqual(of(plain));
   });
 });
