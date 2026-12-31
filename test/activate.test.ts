@@ -6,12 +6,12 @@ import { overlayEdge } from "../src/controller";
 import { activate, deactivate } from "../src/index";
 import { MENU_ID, OVERLAY_TEXTURE, OWN, PANEL_ID, PARAM, PLACE_TEXTURE, STAGE_ID } from "../src/params";
 import { decodePlace } from "../src/placement";
-import { PHOTOS, fakeApi } from "./support/fake-api";
+import { PHOTOS, fakeApi, type FakePhoto } from "./support/fake-api";
 
 afterEach(() => deactivate());
 
-function started(bag: Record<string, unknown> = {}) {
-  const rig = fakeApi(bag);
+function started(bag: Record<string, unknown> = {}, options: Parameters<typeof fakeApi>[1] = {}) {
+  const rig = fakeApi(bag, options);
   activate(rig.api);
   return rig;
 }
@@ -66,6 +66,44 @@ describe("activate", () => {
     const rig = started();
     rig.setPhotos(PHOTOS.filter((p) => p.id !== "src"));
     expect(rig.dropped).toEqual([`${OVERLAY_TEXTURE}/src`]);
+  });
+
+  describe("when a photo's file is saved again in another app", () => {
+    const reread = (id: string, change: Partial<FakePhoto>) => PHOTOS.map((p) => (p.id === id ? { ...p, ...change } : p));
+
+    it("lets go of the overlay and the placement made from the old one", () => {
+      const rig = started();
+      rig.setPhotos(reread("src", { fileRevision: "abc.1" }));
+      expect(rig.dropped).toEqual([`${OVERLAY_TEXTURE}/src`, `${PLACE_TEXTURE}/src`]);
+      rig.setPhotos(reread("src", { fileRevision: "def.2" }));
+      expect(rig.dropped).toHaveLength(4);
+    });
+
+    it("keeps the open photo's placement, which follows its picture", () => {
+      const rig = started();
+      rig.setPhotos(reread("base", { fileRevision: "abc.1" }));
+      expect(rig.dropped).toEqual([`${OVERLAY_TEXTURE}/base`]);
+    });
+
+    it("finds the photo when the catalogue changed order or lost another at the same time", () => {
+      const rig = started();
+      rig.setPhotos(reread("src", { fileRevision: "abc.1" }).filter((p) => p.id !== "base").reverse());
+      expect(rig.dropped).toContain(`${OVERLAY_TEXTURE}/src`);
+      expect(rig.dropped).not.toContain(`${OVERLAY_TEXTURE}/other`);
+    });
+
+    it("keeps everything when a photo's rating changes, its file is only read again, or a photo is added", () => {
+      const rig = started();
+      rig.setPhotos(reread("src", { fileRevision: "abc" }));
+      rig.setPhotos([...PHOTOS, { id: "new", filename: "NEW.JPG", width: 30, height: 20, fileRevision: "abc.1" }]);
+      expect(rig.dropped).toEqual([]);
+    });
+
+    it("does as before on a Safelight that can't tell", () => {
+      const rig = started({}, { safelight: "3.2.11" });
+      rig.setPhotos(reread("src", { fileRevision: "abc.1" }));
+      expect(rig.dropped).toEqual([]);
+    });
   });
 
   it("offers Composite onto the open photo for one photo, and lays it over", async () => {

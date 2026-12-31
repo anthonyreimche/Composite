@@ -44,6 +44,7 @@ export interface FakePhoto {
   copyName?: string;
   width: number;
   height: number;
+  fileRevision?: string;
 }
 
 export interface Rect {
@@ -133,7 +134,7 @@ export const PHOTOS: FakePhoto[] = [
 
 export function fakeApi(
   initial: Record<string, unknown> = {},
-  { language = "en", messages = {} as Record<string, string> } = {},
+  { language = "en", messages = {} as Record<string, string>, safelight = "3.3.1" } = {},
 ): Rig {
   const asked = new Set<string>();
   const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
@@ -310,6 +311,8 @@ export function fakeApi(
       },
     },
     catalog: {
+      // As core's, from 3.3.1.
+      contentsRevision: safelight === "3.2.11" ? undefined : ({ fileRevision }: FakePhoto) => (fileRevision?.includes(".") ? fileRevision : undefined),
       getLook: async (id: string) => {
         if (!catalog.getState().photos.some((p) => p.id === id)) throw new Error(`no photo ${id}`);
         return { params: { exposure: 0 } as unknown as DevelopParams, paramBag: { ...(looks.get(id) ?? {}) } };

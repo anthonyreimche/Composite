@@ -810,7 +810,10 @@ function Ge(e) {
 	let t = new OffscreenCanvas(e.width, e.height).getContext("2d");
 	return t ? (t.drawImage(e, 0, 0), t.getImageData(0, 0, e.width, e.height)) : null;
 }
-function Ke(e) {
+function Ke(e, t) {
+	return e.catalog.contentsRevision?.(t);
+}
+function qe(e) {
 	let n = () => e.stores.useDevelopStore.getState();
 	return {
 		photo: (t) => e.stores.useCatalogStore.getState().photos.find((e) => e.id === t),
@@ -839,13 +842,13 @@ function Ke(e) {
 		setPlaceTexture: (n, r) => e.setStageTexture(t, o, r, n)
 	};
 }
-function qe() {
+function Je() {
 	let e = Z?.stores.useDevelopStore.getState();
 	e && (e.setDynParams(C()), e.commitEdit("Composite reset", { detail: "All settings" }));
 }
-function Je(e) {
+function Ye(e) {
 	Te(e), Z = e, Q?.dispose();
-	let a = new we(Ke(e));
+	let a = new we(qe(e));
 	Q = a, Ee(a), e.registerProcessingStage(We(e.develop.blendModes.map((e) => e.label))), e.setStageTextureProvider(t, i, a.provideOverlay, { exportCopies: !0 }), e.setStageTextureProvider(t, o, a.providePlace), e.registerPanel({
 		id: n,
 		title: "Composite",
@@ -856,7 +859,7 @@ function Je(e) {
 			width: 268
 		},
 		modules: ["develop"],
-		onReset: qe,
+		onReset: Je,
 		mask: {
 			component: Ve,
 			owns: [u.opacity, u.mode]
@@ -869,19 +872,26 @@ function Je(e) {
 			e.length === 1 && Ae(e[0]);
 		}
 	});
-	let s = (e, t) => e.photoId !== t.photoId || e.paramBag !== t.paramBag || e.params !== t.params || e.sourceSize !== t.sourceSize;
+	let s = (e, t) => e.photoId !== t.photoId || e.paramBag !== t.paramBag || e.params !== t.params || e.sourceSize !== t.sourceSize, c = (n) => {
+		e.dropStageTextureVariants(t, i, n), n !== e.stores.useDevelopStore.getState().photoId && e.dropStageTextureVariants(t, o, n);
+	};
 	for (let e of $) e();
 	$ = [
 		e.stores.useDevelopStore.subscribe((e, t) => {
 			s(e, t) && a.syncOpen();
 		}),
-		e.events.onBroadcast((n) => {
-			let r = n.type === "edit-update" ? n.payload.photoId : null;
-			r && (e.dropStageTextureVariants(t, i, r), r !== e.stores.useDevelopStore.getState().photoId && e.dropStageTextureVariants(t, o, r));
+		e.events.onBroadcast((e) => {
+			let t = e.type === "edit-update" ? e.payload.photoId : null;
+			t && c(t);
 		}),
 		e.stores.useCatalogStore.subscribe((n, r) => {
 			if (n.photos === r.photos) return;
-			let o = new Set(n.photos.map((e) => e.id)), s = r.photos.filter((e) => !o.has(e.id));
+			let o = new Map(n.photos.map((e) => [e.id, e]));
+			for (let t of r.photos) {
+				let n = o.get(t.id);
+				n && n !== t && Ke(e, n) !== Ke(e, t) && c(n.id);
+			}
+			let s = r.photos.filter((e) => !o.has(e.id));
 			a.noteRemoved(s);
 			for (let n of s) e.dropStageTextureVariants(t, i, n.id);
 		}),
@@ -891,7 +901,7 @@ function Je(e) {
 		})
 	], a.syncOpen();
 }
-function Ye() {
+function Xe() {
 	if (Z) {
 		Z = null;
 		for (let e of $) e();
@@ -899,6 +909,6 @@ function Ye() {
 	}
 }
 //#endregion
-export { Je as activate, Ye as deactivate, Ke as hostFor };
+export { Ye as activate, Xe as deactivate, qe as hostFor };
 
 //# sourceMappingURL=index.js.map

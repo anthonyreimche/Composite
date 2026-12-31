@@ -12,7 +12,7 @@ import { chooseSource } from "./edit";
 import { CompositePanel } from "./Panel";
 import { MENU_ID, OVERLAY_TEXTURE, PANEL_ID, PARAM, PLACE_TEXTURE, STAGE_ID, clearedPatch } from "./params";
 import { initRuntime } from "./rt";
-import type { DevelopState, SafelightAPI } from "./safelight";
+import type { CatalogPhoto, DevelopState, SafelightAPI } from "./safelight";
 import { compositeStage } from "./stage";
 import { initStore, resetStore, store } from "./store";
 import type { Pixels } from "./textures";
@@ -28,6 +28,16 @@ function pixelsOf(bitmap: ImageBitmap): Pixels | null {
   if (!ctx) return null;
   ctx.drawImage(bitmap, 0, 0);
   return ctx.getImageData(0, 0, bitmap.width, bitmap.height);
+}
+
+/** What Safelight 3.3.1 adds; older ones can't tell a file saved again. */
+interface Contents {
+  contentsRevision?(photo: Partial<CatalogPhoto>): string | undefined;
+}
+
+function contentsOf(api: SafelightAPI, photo: Partial<CatalogPhoto>): string | undefined {
+  const catalog: SafelightAPI["catalog"] & Contents = api.catalog;
+  return catalog.contentsRevision?.(photo);
 }
 
 export function hostFor(api: SafelightAPI): CompositeHost {
@@ -97,25 +107,32 @@ export function activate(api: SafelightAPI): void {
 
   const moved = (s: DevelopState, prev: DevelopState) =>
     s.photoId !== prev.photoId || s.paramBag !== prev.paramBag || s.params !== prev.params || s.sourceSize !== prev.sourceSize;
+  // Core holds what it was made for a photo until let go of: a source whose
+  // edit or file changed is drawn again, and a photo whose placement changed
+  // outside Develop (Paste Settings, Sync), or whose shape may have, has it
+  // read again. The open photo's placement is kept in step by syncOpen.
+  const forget = (id: string) => {
+    api.dropStageTextureVariants(STAGE_ID, OVERLAY_TEXTURE, id);
+    if (id !== api.stores.useDevelopStore.getState().photoId) api.dropStageTextureVariants(STAGE_ID, PLACE_TEXTURE, id);
+  };
   for (const stop of stops) stop();
   stops = [
     api.stores.useDevelopStore.subscribe((s, prev) => {
       if (moved(s, prev)) c.syncOpen();
     }),
-    // Core holds what it was made for a photo until let go of: a source whose
-    // edit changed is drawn again, and a photo whose placement changed
-    // outside Develop (Paste Settings, Sync) has it read again.
     api.events.onBroadcast((m) => {
       const id = m.type === "edit-update" ? m.payload.photoId : null;
-      if (!id) return;
-      api.dropStageTextureVariants(STAGE_ID, OVERLAY_TEXTURE, id);
-      if (id !== api.stores.useDevelopStore.getState().photoId) api.dropStageTextureVariants(STAGE_ID, PLACE_TEXTURE, id);
+      if (id) forget(id);
     }),
     // A source removed from the catalogue draws nothing from then on, and
     // the panel names it by the name it last had.
     api.stores.useCatalogStore.subscribe((s, prev) => {
       if (s.photos === prev.photos) return;
-      const now = new Set(s.photos.map((p) => p.id));
+      const now = new Map(s.photos.map((p) => [p.id, p]));
+      for (const was of prev.photos) {
+        const p = now.get(was.id);
+        if (p && p !== was && contentsOf(api, p) !== contentsOf(api, was)) forget(p.id);
+      }
       const gone = prev.photos.filter((p) => !now.has(p.id));
       c.noteRemoved(gone);
       for (const p of gone) api.dropStageTextureVariants(STAGE_ID, OVERLAY_TEXTURE, p.id);
