@@ -2,6 +2,8 @@
 
 A Safelight extension that lays another photo from your catalogue over the one you're editing: a double exposure, a texture, a watermark. The other photo is drawn with its own edit, so you develop it as you would any photo, and it follows when you change that edit.
 
+![Two gulls from another photo are laid over a sunset, blended with Multiply, and dragged up into the sky.](media/clip-gulls.webp)
+
 ## How to use it
 
 1. Open **Composite** in Develop and choose a photo in its list, which holds the photos the Library grid shows. Or right-click a photo in the Library grid and choose **Composite onto the open photo**. To blend the photo with itself, choose **This photo** at the top of the list, or that menu item on the open photo.

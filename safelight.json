@@ -1,9 +1,14 @@
 {
   "id": "composite",
   "name": "Composite",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "description": "Lay another photo from your catalogue over the one you're editing, for a double exposure, a texture or a watermark, or blend the photo with itself. Place it on the photo with handles (position, size, rotation), blend it with any of sixteen blend modes at the opacity you choose, and paint it in or out with a mask. The other photo is drawn with its own edit, in exports too.",
   "icon": "https://cdn.jsdelivr.net/gh/anthonyreimche/Composite@main/media/icon-2.jpg",
+  "screenshots": [
+    "https://cdn.jsdelivr.net/gh/anthonyreimche/Composite@main/media/still.webp",
+    "https://cdn.jsdelivr.net/gh/anthonyreimche/Composite@main/media/clip-gulls.webp",
+    "https://cdn.jsdelivr.net/gh/anthonyreimche/Composite@main/media/panel.webp"
+  ],
   "author": "Anthony Reimche",
   "main": "dist/index.js",
   "license": "GPL-3.0-or-later",
